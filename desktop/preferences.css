@@ -1,0 +1,195 @@
+/* 设置标题、页签、滚动区、快捷键和关于页沿用 WTM 0.9.0 的 mode.css。 */
+#preferences{padding:0;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;--pad:max(clamp(18px,3vw,46px),(100% - 840px)/2);container-type:inline-size}
+#settings[aria-expanded=true]{color:var(--accent);background:var(--pale)}
+.prefHeading,.prefLabel{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.prefHeading{padding:0 var(--pad);border-bottom:1px solid var(--line);flex:none}
+.prefHeading h1{font-size:var(--type-heading);margin:0 auto 0 0;font-weight:var(--weight-heading)}
+#back{background:var(--panel);color:var(--accent);margin-left:-4px}
+#back:hover{background:var(--pale)}
+.settingsTabs{display:flex;gap:clamp(10px,2.4cqw,22px)}
+.settingsTabs button{font-weight:var(--weight-control);color:var(--muted);padding:1.3rem 4px;border-radius:0;border-bottom:2px solid transparent}
+.settingsTabs .selected{color:var(--accent);border-color:var(--accent)}
+#keyPrefs{max-width:54rem;margin-inline:auto}
+#keyPrefs .prefLabel{align-items:center;flex-direction:row;flex-wrap:wrap}
+#keyPrefs h2{margin:0;font-size:1.12rem}
+#keyReset{color:var(--accent);padding:.4em .5em;font-size:var(--type-control)}
+#keyReset svg,.keyActions svg{width:1.1em;height:1.1em}
+#keyHint{margin:.25rem 0 1.45rem;font-size:var(--type-control)}
+#keyHint.conflict{position:sticky;top:0;z-index:1;width:fit-content;color:var(--error);background:var(--error-soft);box-shadow:0 0 0 5px var(--error-soft);border-radius:var(--radius-small)}
+#keyList+p{margin:1.3rem 0 0}
+#keyList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:clamp(1rem,3vh,1.8rem) 2rem}
+.keyGroup{min-width:0}
+#keyList .keyGroup h3{display:flex;align-items:center;gap:.55rem;margin:0 0 .35rem;color:var(--accent);font-size:var(--type-control)}
+.keyGroup h3:after{content:"";height:1px;flex:1;background:var(--divider);margin-left:.25rem}
+.keyGroup h3 svg{width:1.25em;height:1.25em}
+.keyRow{display:flex;align-items:center;flex-wrap:wrap;gap:0 .4rem;min-height:clamp(2.75rem,5vh,3.1rem);padding:.15rem 0 .15rem .25rem;font-size:var(--type-control);font-weight:var(--weight-control);border-radius:var(--radius-control)}
+.keyRow:is(:hover,:focus-within){background:var(--hover)}
+.keyActions{display:flex;align-items:center;gap:3px;margin-left:auto;max-width:100%}
+.keyActions [data-binding]{padding:.3em .4em;min-width:min(6.5rem,100% - 31px);justify-content:flex-end;flex-wrap:wrap;min-height:2.35rem;color:var(--muted);gap:4px;font-size:inherit}
+.keyActions .icon{padding:0;flex:none;width:28px;height:28px;color:var(--accent)}
+.keyActions .icon:disabled{visibility:hidden}
+.keyRow kbd{display:inline-block;font:var(--weight-control) .9rem/1.45 "Segoe UI",sans-serif;min-width:1.85em;padding:.1em .48em;color:var(--ink);border:1px solid var(--control-line);border-bottom-width:2px;border-radius:var(--radius-control);background:var(--field)}
+.keyActions [data-binding]:hover kbd{border-color:var(--accent);color:var(--accent)}
+.keyConflict kbd{border-color:var(--error);color:var(--error);background:var(--error-soft)}
+.keyActions button.listening{outline:1px solid var(--accent);background:var(--pale);color:var(--accent);justify-content:center}
+@container (max-width:540px){
+  .settingsTabs{gap:9px}
+  .prefHeading{flex-wrap:wrap}
+  .prefHeading h1{padding-block:.6rem}
+  .settingsTabs button{padding-block:.8rem}
+}
+#prefScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:clamp(20px,3.5vh,36px) var(--pad)}
+.fontLine{display:grid;grid-template-columns:minmax(0,1fr) auto 5rem 1.5rem;align-items:center;gap:10px;color:var(--text);font-size:var(--type-control)}
+.fontLine select,.fontLine input{min-width:0;width:100%}
+#sampleText{user-select:text;padding:12px 16px;background:var(--panel);border:1px solid var(--divider);border-radius:var(--radius-panel);
+  margin:14px 0 18px;display:grid;gap:3px 1.4em;overflow-wrap:anywhere;line-height:1.6}
+.sampleGlyph{grid-area:1/1/4/2;align-self:center;font-size:2.6em;line-height:1.45;
+  padding:0 .55em 0 .15em;border-right:1px solid var(--line);color:var(--accent);white-space:nowrap}
+@media(min-width:720px){#sampleText{grid-template-columns:auto minmax(0,1fr)}}
+@media(max-width:719.99px){.sampleGlyph{display:none}}
+#sampleText strong{font-size:1.28em;font-weight:var(--weight-heading)}
+.sampleMeta{font-size:max(12px,.86em);color:var(--muted)}
+.opticalAuto{display:flex;align-items:center;gap:6px;cursor:pointer}
+.opticalAuto input{margin:0;accent-color:var(--accent)}
+.axisRow{margin:12px calc(1.5rem + 10px) 0 0}
+.axisRow>span{min-width:4em}
+
+#preferences .prefHeading{background:var(--heading)}
+#back,#settings{width:34px;height:34px;min-height:34px;padding:0;justify-content:center;flex:none}
+#settings{margin-left:auto;align-self:center}
+.brand:has(#settings:not([hidden])){padding-inline:2px;gap:6px}
+#prefScroll{scrollbar-gutter:stable;overflow-x:hidden}
+.options :is(h2,h3){font-size:1rem;color:var(--ink);margin:0;font-weight:var(--weight-heading)}
+.options :is(p,small){color:var(--muted);font-size:var(--type-meta);font-weight:var(--weight-body);line-height:1.8}
+.options p{margin-block:.45rem}
+.options label{font-size:var(--type-control);font-weight:var(--weight-control)}
+.options :is(.settingRow,.actions,#settingsActions,#exitGuard){display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+#generalPrefs>h2,#fontPrefs,#listPrefs,#roles+h3{margin-top:clamp(20px,4vh,36px)}
+#generalPrefs>h2,#roles+h3{margin-bottom:.8rem}
+#generalPrefs .domainHeading{margin-bottom:1rem}
+#domainChoices label{min-height:var(--control-height)}
+#domainNote:not(:empty),#domainIssues:not(:empty),#issues:not(:empty){margin-top:var(--space-2)}
+#domainIssues:not(:empty),#issues:not(:empty){font-size:var(--type-meta);background:var(--warn-soft);padding:var(--space-2);border-radius:var(--radius-control);color:var(--warn);overflow-wrap:anywhere;user-select:text}
+#defaultWeight{width:10rem}
+#englishCodeRow{margin-top:.85rem}
+#englishCodeRow label{display:flex;align-items:center;gap:.45rem;cursor:pointer}
+#englishCodeRow input{margin:0}
+#density{width:8rem}
+#install,#user{width:100%}
+.paths{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-3)}
+#pathNote,#settingsStatus,#exitQuestion{min-width:0;flex:1 1 9rem;color:var(--muted);font-size:var(--type-control);overflow-wrap:anywhere}
+#pathNote{flex-basis:auto;color:var(--warn)}
+#settingsStatus[data-state=warn],#exitQuestion{color:var(--warn)}
+#settingsStatus[data-state=error],#pathNote[data-state=error],#domainNote[data-state=error]{color:var(--error);background:var(--error-soft);padding:6px 10px;border-radius:var(--radius-control);user-select:text}
+#settingsStatus[data-state=ok],#domainNote[data-state=ok]{color:var(--success)}
+#settingsActions,#exitGuard{border-top:1px solid var(--line);padding:12px var(--pad);background:var(--bar);flex:none}
+#exitGuard{background:var(--warn-soft)}
+.options .actions{margin-left:auto;gap:var(--space-2);justify-content:end}
+.options .actions button{min-width:6em}
+#settingsStatus{max-height:5rem;overflow:auto}
+#fontPrefs .axisRow{min-height:var(--control-height)}
+#fontPrefs .prefLabel{margin-bottom:.65rem}
+#fontPrefs input:invalid{border-color:var(--error)}
+#roles{display:flex;gap:6px 18px;flex-wrap:wrap;font-variant-numeric:tabular-nums;color:var(--text)}
+#roles span{font-size:.93em}
+#sampleWord{margin-top:var(--space-3);line-height:1.5;user-select:text}
+#word,#sampleWord{font-family:var(--face);font-weight:var(--weight-body);font-variation-settings:var(--axes);font-optical-sizing:var(--optical)}
+#listPreview{margin-top:var(--space-3);padding:0;overflow:auto hidden}
+#listPreview>div{min-width:var(--table-width);display:grid;grid-template-columns:var(--columns);height:var(--row);gap:12px;align-items:center;padding:0 12px;border-top:1px solid var(--divider)}
+#listPreview>div:first-child{height:var(--control-height);background:var(--inset);font-size:var(--type-control);color:var(--muted);border-top:0}
+#listPreview>div:nth-child(even){background:var(--card)}
+#listPreview span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#listPreview [data-col=weight]{text-align:right}
+#listPreview [data-col=book]{color:var(--muted);font-size:var(--type-control)}
+#listPreview>div:not(:first-child) [data-col=word]{font-weight:var(--weight-name)}
+@container (max-width:640px){
+  .settingsTabs{gap:8px;flex-wrap:wrap}
+  .settingsTabs button{padding-block:.85rem;font-size:var(--type-control)}
+  .options .settingRow{gap:var(--space-2)}
+  .options .wt-btn{padding-inline:8px}
+  .axisRow{margin-right:0}.fontLine{gap:6px}.opticalRow{flex-wrap:wrap}.opticalRow .typeTrack{min-width:6rem}
+  #themeChoices{gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #themeChoices span{font-size:var(--type-control);padding:.5em;gap:.5em}
+}
+@container(max-width:440px){
+  .settingsTabs{width:100%;justify-content:space-between}
+  .paths{grid-template-columns:minmax(0,1fr) auto}
+  .paths label{grid-column:1/-1}
+  #themeChoices{grid-template-columns:1fr}
+}
+@media(max-height:680px){.settingsTabs button{padding-block:.75rem}#settingsActions,#exitGuard{padding-block:8px}#prefScroll{padding-block:14px}}
+/* 关于页的画面延伸至窗边，文字和操作始终落在中间的留白里。 */
+#prefScroll:has(>#aboutPrefs:not([hidden])){padding:0;container-type:size}
+#aboutPrefs{text-align:center;padding:clamp(0px,50cqh - 510px,30cqh) 0 1rem}
+.productInfo{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  min-height:clamp(234px,49cqh,500px);padding:24px 14px clamp(18px,4.4cqh,44px);user-select:text}
+.wtmLandscape{position:absolute;inset:0;z-index:-1;overflow:hidden;color:var(--accent);pointer-events:none;user-select:none;
+  mask-image:linear-gradient(90deg,transparent,#000 9% 17%,transparent 39% 61%,#000 84%)}
+.wtmLandscape svg{position:absolute;display:block;height:auto}
+.wtmLandscape .wtmShores{inset:0;width:100%;height:100%}
+.wtmSun{position:absolute;left:86%;top:32.5%;transform:translate(-50%,-50%);width:clamp(32px,min(5.1cqw,8cqh),78px);aspect-ratio:1;
+  border-radius:50%;background:linear-gradient(#f6b75bc2,#ffe2a963);box-shadow:0 0 3rem #ffd4836e}
+.wtmBirds{left:14%;top:24.5%;width:clamp(48px,min(7cqw,11cqh),106px);opacity:.66}
+.wtmSail{left:16%;bottom:20%;width:clamp(23px,min(3.6cqw,6cqh),54px);opacity:.8;overflow:visible}
+@media(forced-colors:active){.wtmLandscape{display:none}}
+.productInfo img{display:block;margin:0 auto clamp(8px,1.4vh,18px);width:clamp(64px,11vh,108px);height:auto;
+  filter:drop-shadow(0 5px 7px color-mix(in srgb,var(--accent) 12%,transparent))}
+.productInfo h2{font-size:1.75rem;letter-spacing:.045em;margin:0;text-wrap:balance}
+.productInfo [lang=en]{font-size:1rem;letter-spacing:.045em;margin-top:.22rem;color:var(--accent)}
+.productInfo p{font-size:1rem;color:var(--text);margin:clamp(10px,2vh,24px) 0 0;text-wrap:balance}
+.releaseRow{margin-top:1rem;display:flex;align-items:center;justify-content:center;gap:.6rem 1.6rem;flex-wrap:wrap;font-size:var(--type-control);color:var(--muted)}
+#currentRelease{margin-left:.45em;color:var(--accent-hover);font-size:1.06rem;font-weight:var(--weight-selected);font-variant-numeric:tabular-nums;user-select:all}
+
+.aboutBody{margin:auto;max-width:min(38rem,100% - 2 * var(--gap));padding:var(--space-4);text-align:center}
+.aboutBody details{margin:auto}
+.aboutBody summary{cursor:pointer;margin:auto;color:var(--accent);font-weight:var(--weight-control);font-size:var(--type-control);width:fit-content}
+.aboutBody p{user-select:text;line-height:1.75}
+#dataDialog p{overflow-wrap:anywhere;user-select:text}
+#dataDialog{width:min(32rem,94vw);max-height:92vh;overflow:auto}
+#dataDialog h2{margin:0 0 1.1rem;font-size:1.22em}
+#dataDialog strong,#dataDialog label{font-size:var(--type-control);font-weight:var(--weight-heading)}
+#dataDialog p{font-size:var(--type-meta);color:var(--muted);line-height:1.6;margin:.3rem 0 0}
+.cleanupOptions{display:grid;align-items:center;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));margin:1rem 0 .6rem}
+.cleanupOptions select{width:100%;margin-top:.5rem;font-weight:var(--weight-body)}
+#dataDialog #cleanupEstimate{color:var(--ink);font-size:var(--type-control);margin-top:.65rem}
+#dataDialog #cleanupSkipped,#folderError{color:var(--warn)}
+#dataDialog .organizerButtons{justify-content:flex-end}
+#dataStatus:not(:empty),#historyData{margin-top:1rem}
+#dataDialog #cleanupReview p{font-size:var(--type-control);margin-top:.65rem}
+.storageRow{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;justify-content:space-between}
+.storageRow.divided{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:1.35rem}
+.storageRow h2 span{font-size:var(--type-meta);font-weight:var(--weight-body);margin-left:.5rem;color:var(--muted)}
+#storagePrefs .settingRow{gap:.5rem;font-size:var(--type-control)}
+#storagePrefs p{overflow-wrap:anywhere;user-select:text}
+#storagePrefs #storageStatus[data-state=error],#trimConsent{color:var(--error)}
+.profileLocation{margin-top:.65rem}
+#profileDir{flex:1 1 16rem;min-width:0}
+#profileDir,#profileSize,#backupUsage,#backupSplit,#webUsage{font-variant-numeric:tabular-nums}
+#storagePrefs{--words-color:var(--accent);--phrases-color:var(--mark-teal)}
+#limitTrack{display:flex;height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:1rem}
+#backupSplit{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;font-size:var(--type-control);margin-top:.8rem}
+#backupSplit span{display:flex;align-items:center;gap:.45rem}
+#backupSplit span::before{display:inline-block;content:"";width:.6rem;height:.6rem;border-radius:50%}
+#wordFill,#wordPart::before{background:var(--words-color)}
+#phraseFill,#phrasePart::before{background:var(--phrases-color)}
+#locationEdit,#cacheReview,#pendingLocation{padding:.8rem 0}
+#locationInput{min-width:0;flex:1}
+#backupLimit,#cacheLimit{width:6.2em}
+#trimConsent{display:flex;align-items:center;gap:.5rem;margin:.75rem 0}
+#trimConsent input{flex:none}
+@container(max-width:620px){
+  .settingsTabs{flex-wrap:wrap;gap:.4rem}
+  .settingsTabs button{font-size:var(--type-control);padding-inline:2px}
+  .storageRow.divided{flex-direction:column;align-items:start}
+}
+
+#startOptions{display:grid;gap:.8rem}
+#startOptions>label{display:flex;gap:.45rem;align-items:center;cursor:pointer}
+#startOptions input{margin:0}
+#startOptions select{width:auto;min-width:8rem;max-width:min(20rem,100%)}
+#startOptions .settingRow{gap:.55rem}
+#clearRestored{color:var(--accent)}
+
+#locationReview{color:var(--accent);font-weight:var(--weight-emphasis)}
+#locationNote,#locationReview,#locationHelp{overflow-wrap:anywhere;line-height:1.55}
+#locationNote{user-select:text}

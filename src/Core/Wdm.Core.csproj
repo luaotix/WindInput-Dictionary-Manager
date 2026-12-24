@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wdm.Tests" />
+    <Reference Include="System.Web.Extensions"/>
+    <PackageReference Include="Tomlyn" Version="2.11.2" />
+  </ItemGroup>
+</Project>

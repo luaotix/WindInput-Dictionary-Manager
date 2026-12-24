@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ui-theme="THEME_ID">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>/*style*/</style>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="brand"><img width="36" height="36" alt="" src="data:image/png;base64,BRAND_DATA"><strong>WDM</strong><button id="settings" hidden data-icon="gear" aria-label="设置" aria-expanded="false"></button></div>
+  <div class="domainSwitch"><nav id="domainTabs" class="domainStrip" aria-label="切换词库方案"></nav>
+    <div id="domainMeasure" class="domainStrip" inert aria-hidden="true"></div>
+    <div id="domainMenu" hidden aria-label="其他已开启的词库方案"></div>
+  </div>
+  <nav id="groups" aria-label="词库分类"></nav>
+  <button id="manage" data-icon="system">词库管理</button>
+  <button id="compare" data-icon="compare">词库对比</button>
+  <div class="folderNav"><span>词库分类</span><button id="sideCreate" aria-label="新建分类" title="新建分类">＋</button></div>
+  <div id="books" class="autoScroll"></div>
+  <div class="bottom"><button id="history" data-icon="temp">保存记录</button></div>
+  <div id="sidebarGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="左侧栏宽度" aria-controls="sidebar" title="拖动调整侧栏宽度，双击恢复默认"></div>
+</aside>
+<main id="browse">
+  <header>
+    <label class="search"><span data-icon="search"></span><input type="text" id="query" aria-label="搜索词条或拼音" placeholder="搜索词条或拼音" spellcheck="false" autocomplete="off" maxlength="10000" autofocus><kbd id="hint" hidden></kbd><button type="button" data-icon="close" id="clear" title="清空搜索" aria-label="清空搜索" hidden></button></label>
+    <div id="mode" class="segments"><button data-match="contains" aria-pressed="true">包含</button><button data-match="exact" aria-pressed="false">精确</button></div>
+    <button id="refresh" aria-label="刷新词库" data-icon="refresh" class="wt-btn control">刷新</button>
+    <button id="add" class="wt-btn primary" disabled>＋ 新增词条</button>
+  </header>
+  <div id="warning" class="wt-notice" data-state="warn" role="status" hidden></div>
+  <div id="notice" class="wt-notice" data-state="ok" role="status" hidden></div>
+  <section id="lookup" hidden>
+    <div class="line"><strong id="coverage"></strong><button id="seeWord">查看全部收录</button></div>
+    <div id="quick" hidden>
+      <label><span id="codeLabel">全拼编码</span><input id="quickCode" class="wt-input" placeholder="正在生成编码…" spellcheck="false" autocomplete="off"></label>
+      <label>权重<input id="quickWeight" class="wt-input" placeholder="可留空"></label>
+      <label>加入词库<select class="wt-input" id="quickBook"></select></label>
+      <button id="quickSave" class="wt-btn primary">添加并保存</button>
+      <div id="quickVariants" class="variants"></div>
+    </div>
+  </section>
+  <div id="slice" hidden><button id="returnCompare" data-icon="left">返回对比</button><strong id="sliceLabel"></strong><button id="leaveSlice">退出筛选</button></div>
+  <div class="heading"><h1 id="title">全部词库</h1><span id="count" aria-live="polite">正在读取词库…</span>
+    <button id="clearRestored" class="wt-btn quiet link" hidden>清除已恢复的条件</button>
+    <button id="overrideDetails" class="wt-btn quiet link" hidden>覆盖详情</button>
+    <button id="compareCurrent" data-key-label="对比此库" data-icon="compare" hidden>对比此库</button>
+    <div id="libraryTools" hidden>
+      <button id="newLibrary" class="wt-btn quiet link">＋ 新建分库</button>
+      <button id="manageLibraries" class="wt-btn quiet link" data-icon="gear">短语管理</button>
+    </div>
+    <button id="everywhere" data-icon="layers" hidden>搜索全部词库</button>
+  </div>
+  <div id="tempFilters" hidden>
+    <label>次数 ≤ <input id="maxUses" class="wt-input" type="number" min="0" max="2147483647" step="1" placeholder="不限" aria-label="使用次数上限"></label>
+    <label>闲置 ≥ <input id="minIdle" class="wt-input" type="number" min="0" max="2147483647" step="1" placeholder="不限" aria-label="最少闲置天数"> 天</label>
+    <button id="resetTemp" class="wt-btn quiet link" disabled>重置筛选</button>
+  </div>
+  <div id="batch" hidden>
+    <strong id="selectedCount"></strong><button id="selectMatches" title="用当前范围全部可编辑的匹配项替换已选项">全选匹配项</button><button id="unselect">清除选择</button>
+    <button id="weights" class="wt-btn control">修改权重</button><button id="move" class="wt-btn control">移动到</button><button id="remove" class="danger">删除</button>
+  </div>
+  <div class="work">
+    <section id="tablebox">
+      <div id="columnHeader">
+        <div class="columns labels">
+          <input type="checkbox" id="allRows" aria-label="选择本页可编辑词条" title="选择本页可编辑词条">
+          <span data-col="word"><button data-sort="word">词条</button></span>
+          <span data-col="code"><button data-sort="code">编码</button></span>
+          <span data-col="weight"><button data-sort="weight">权重</button></span>
+          <span data-col="book"><button data-sort="book">所属词库</button></span>
+          <span data-col="uses" hidden><button data-sort="uses">次数</button></span>
+          <span data-col="lastUsed" hidden><button data-sort="lastUsed">最近使用</button></span>
+          <span data-col="idle" hidden><button data-sort="idle">闲置天数</button></span>
+          <span data-col="status" hidden><button data-sort="status">状态</button></span>
+        </div>
+      </div>
+      <div id="results" class="autoScroll" aria-label="查询结果"></div>
+      <footer><span id="range"></span><button id="previous" data-icon="left" aria-label="上一页" disabled></button><label><input type="text" id="page" inputmode="numeric" aria-label="页码" value="1" disabled> / <span id="pages">1</span></label><button id="next" data-icon="right" aria-label="下一页" disabled></button></footer>
+    </section>
+    <section id="detail" class="wt-pane autoScroll" hidden>
+      <div id="wordHeading"><h2 id="word" class="autoScroll"></h2><button data-icon="close" id="dismiss" aria-label="关闭详情"></button></div>
+      <p id="origin"></p>
+      <div class="facts"><div>编码<strong id="spelling"></strong></div><div id="weightFact">权重<strong id="weight"></strong></div><div id="tempCount" hidden>次数<strong id="useCount"></strong></div></div>
+      <div id="tempInfo" hidden></div>
+      <p id="phraseInfo" hidden></p>
+      <div id="single"></div>
+      <section id="codePeers" hidden></section>
+      <h3><span id="matchLabel">同词收录</span> <span id="matches"></span></h3>
+      <div id="other"></div>
+    </section>
+    <section id="editor" class="wt-pane" hidden>
+      <div class="line"><h2 id="editTitle"></h2><button id="cancel" data-icon="close" aria-label="取消"></button></div>
+      <div id="fields"></div>
+      <div id="failure" class="wt-notice" data-state="error" role="alert"></div>
+      <div class="buttons"><button id="abandon">取消</button><button id="apply" class="wt-btn primary">保存</button></div>
+    </section>
+  </div>
+</main>
+<main id="library" hidden>
+  <div class="heading"><h1>词库管理</h1><span id="bookCount"></span><button id="toCompare" class="wt-btn control" data-icon="compare">词库对比</button></div>
+  <div id="organizeBar">
+    <button id="newUserBook" class="wt-btn primary">＋ 新建分库</button>
+    <button id="manageUserBooks" class="wt-btn control" data-icon="gear">分库管理</button>
+    <button id="newFolder" class="wt-btn control">＋ 新建分类</button>
+    <span id="organizeHelp">拖动调整顺序，右键分库可重命名或切换启停。</span>
+    <div id="assignBar" hidden><strong id="pickedCount"></strong><select class="wt-input" id="assignFolder" aria-label="移入分类"></select><button class="wt-btn control" id="assignBooks">移入分类</button><button class="wt-btn quiet link" id="clearPicked">取消选择</button></div>
+  </div>
+  <div class="bookTable"><div class="bookLine head"><span><input type="checkbox" id="pickAll" title="选择全部可分类的词库" aria-label="选择全部可分类的词库">词库</span><span>类型</span><span>词条数</span><span>编辑权限</span><span>操作</span></div><div id="bookList"></div></div>
+</main>
+<main id="analysis" hidden>
+  <div class="heading"><h1>词库对比</h1><span>按词条和编码对照</span><button id="toLibrary" class="wt-btn control" data-icon="system">词库管理</button></div>
+  <div class="selectors"><label>查看词库<select class="wt-input" id="subject"></select></label><label>对比范围<select class="wt-input" id="pool"></select></label></div>
+  <p class="explain" id="analysisNote" role="status"></p>
+  <div id="report" hidden>
+    <div class="overview"><div class="line"><strong id="analysisTotal"></strong><span id="coverageRatio"></span></div>
+      <div id="proportions"></div><div id="summary"></div>
+      <div class="compareTip" id="compareTip"></div>
+    </div>
+    <h3>逐库对照 <small>点击数量查看来源词库中的词条</small></h3>
+    <div class="peerTable"><div class="peerLine head"><span>对比词库</span><span>同词同码占比</span><span>同词同码</span><span>仅编码不同</span><span>对方未收录</span></div><div id="peers"></div></div>
+  </div>
+</main>
+<main id="preferences" class="options" hidden>
+  <div class="prefHeading">
+    <button id="back" data-icon="left" aria-label="返回" data-key-label="返回"></button>
+    <h1>设置</h1>
+    <div class="settingsTabs" role="group" aria-label="设置分类">
+      <button id="generalTab" aria-pressed="true" class="selected">常规</button>
+      <button id="themeTab" aria-pressed="false">外观</button>
+      <button id="keyTab" aria-pressed="false">快捷键</button>
+      <button id="storageTab" aria-pressed="false">存储管理</button>
+      <button id="aboutTab" aria-pressed="false">关于</button>
+    </div>
+  </div>
+  <div id="prefScroll" class="autoScroll">
+  <section id="generalPrefs" aria-labelledby="generalTab">
+    <div class="prefLabel domainHeading"><h2>词库方案</h2><button class="wt-btn control" id="scanDomains" data-icon="refresh">重新扫描</button></div>
+    <div id="domainChoices"></div>
+    <div class="domainRow" id="orderRow" hidden>
+      <strong id="orderLabel">显示顺序</strong>
+      <div id="domainOrder" role="group" aria-labelledby="orderLabel" aria-describedby="orderHelp"></div>
+      <small id="orderHelp">拖动或用左右方向键排序。左上角优先显示排在前面的方案，始终保留当前方案。</small>
+    </div>
+    <p>勾选与排序立即保存，仅影响 WDM。新发现的码表默认关闭。全拼与双拼共用拼音词库。</p>
+    <div id="domainIssues"></div>
+    <div id="domainNote" role="status"></div>
+    <h2>启动与恢复</h2>
+    <div id="startOptions">
+      <div class="settingRow"><label for="startMode">启动时打开</label>
+        <select class="wt-input" id="startMode"><option value="last">恢复上次位置</option><option value="all">全部词库</option><option value="fixed">指定位置…</option></select>
+      </div>
+      <div class="settingRow" id="fixedLocation" hidden>
+        <label for="startDomain">词库方案</label><select class="wt-input" id="startDomain"></select>
+        <label for="startScope">打开位置</label><select class="wt-input" id="startScope"></select>
+      </div>
+      <label><input type="checkbox" id="keepSort">记住各词库的排序方式</label>
+      <label><input type="checkbox" id="keepFilters">恢复上次搜索和筛选条件</label>
+    </div>
+    <p>开启后，搜索词和筛选条件保存在本机。关闭并保存后清除这些记录。勾选项和操作窗口不会恢复。</p>
+    <h2>新增词条</h2>
+    <div class="settingRow"><label for="defaultWeight">默认权重</label><input type="number" id="defaultWeight" class="wt-input" required aria-label="默认权重" min="-2147483648" max="2147483647" step="1">
+      <button id="resetWeight" class="wt-btn quiet link">恢复 1000</button></div>
+    <p>搜索加词和手动新增都会填入此值。单次调整仅用于当前词条。</p>
+    <div class="settingRow" id="englishCodeRow">
+      <label><input id="lowercaseEnglishCode" type="checkbox" checked aria-describedby="englishCodeExample">英文编码全小写</label>
+      <small id="englishCodeExample" aria-live="polite"></small>
+    </div>
+    <h2>词库位置</h2>
+    <div class="paths">
+      <label for="install">清风安装目录</label><input id="install" class="wt-input" type="text" spellcheck="false" autocomplete="off"><button id="pickInstall" class="wt-btn control">浏览…</button>
+      <label for="user">用户数据目录</label><input id="user" class="wt-input" type="text" spellcheck="false" autocomplete="off"><button id="pickUser" class="wt-btn control">浏览…</button>
+    </div>
+    <p>安装目录包含 data\schemas，用户目录包含 data。目录需单独应用。切换后重新读取词库，不移动文件。分类和保存记录按用户目录、词库方案分别保存。</p>
+    <div class="settingRow"><button class="wt-btn control" id="applyPaths" disabled>应用并重新加载</button><button class="wt-btn control" id="resetPaths">恢复默认路径</button><span id="pathNote" role="status"></span></div>
+    <div id="issues"></div>
+  </section>
+  <section id="themePrefs" aria-labelledby="themeTab" hidden>
+    <h2 id="themeLabel">界面配色</h2>
+    <p>选择后即时预览，取消时恢复原配色。</p>
+    <div id="themeChoices" role="radiogroup" aria-labelledby="themeLabel"></div>
+    <div id="fontPrefs">
+        <p id="fontLoading">正在读取已安装字体……</p>
+        <section id="fontsReady" hidden>
+          <div class="prefLabel"><h3>界面字体</h3><button id="fontReset" class="wt-btn quiet link">恢复默认字体设置</button></div>
+          <div class="fontLine"><select class="wt-input" id="uiFamily" aria-label="界面字体"></select><label for="uiSize">字号</label><input type="number" id="uiSize" class="wt-input" min="12" max="20" required aria-label="界面字号" title="12 至 20"> px</div>
+          <div id="axisList"></div>
+          <div id="sampleText" class="uiType wt-preview">
+            <span class="sampleGlyph" aria-hidden="true">清 Aa</span>
+            <strong>清风拂过山间</strong>
+            <span>湖面泛起涟漪，远山渐入薄雾。</span>
+            <span class="sampleMeta">Wind 123 · 词库管理</span>
+          </div>
+          <div id="roles" class="uiType" aria-label="字重层级"></div>
+          <h3>词条预览字体</h3>
+          <div class="fontLine"><select class="wt-input" id="candidateFont" aria-label="词条字体"></select><label for="points">字号</label><input type="number" id="points" class="wt-input" min="10" max="72" required aria-label="词条字号" title="字号 10 至 72"> px</div>
+          <div class="axisRow" id="candidateWeight"></div>
+          <div id="sampleWord" class="uiType wt-preview">清风徐来 · Wind</div>
+          <p>仅用于右侧详情中的词条，不改变清风输入法的候选窗。</p>
+        </section>
+    </div>
+    <section id="listPrefs">
+      <h3>列表显示</h3>
+      <p id="listScope"></p>
+      <div class="settingRow">
+        <label for="density">词条行距</label>
+        <select class="wt-input" id="density"><option value="compact">紧凑</option><option value="normal">适中</option><option value="open">宽松</option></select>
+        <button id="resetWidths" class="wt-btn control">恢复默认列宽</button>
+        <button id="resetColumns" class="wt-btn control">恢复默认列顺序</button>
+      </div>
+      <div id="listPreview" class="wt-preview autoScroll" aria-label="列表预览"></div>
+    </section>
+  </section>
+  <section id="keyPrefs" aria-labelledby="keyTab" hidden>
+    <div class="prefLabel"><h2>窗口快捷键</h2><button id="keyReset" data-icon="undo">全部恢复默认</button></div>
+    <p id="keyHint" role="status"></p>
+    <div id="keyList"></div>
+    <p>快捷键仅在 WDM 内生效。删除和恢复仍需点击确认。</p>
+  </section>
+  <section id="storagePrefs" aria-labelledby="storageTab" hidden>
+    <div class="storageRow">
+      <h2>WDM 数据目录 <span id="profileSize"></span></h2>
+      <button id="refreshUsage" class="wt-btn quiet link" data-icon="refresh">刷新用量</button>
+    </div>
+    <div class="settingRow profileLocation">
+      <input id="profileDir" class="wt-input" aria-label="个人数据目录" readonly>
+      <div class="settingRow">
+        <button class="wt-btn control" data-local-folder="profile">打开文件夹</button>
+        <button class="wt-btn control" id="changeProfile">迁移到空目录…</button>
+        <button class="wt-btn control" id="useProfile">使用已有目录…</button>
+      </div>
+    </div>
+    <p id="usageBreakdown"></p>
+    <div id="locationEdit" hidden>
+      <div class="line"><input id="locationInput" type="text" class="wt-input" autocomplete="off" aria-label="新的个人数据目录" placeholder="选择独立的空文件夹" spellcheck="false"><button class="wt-btn control" id="pickLocation">浏览…</button></div>
+      <p id="locationHelp"></p>
+      <p id="locationReview" role="status" hidden></p>
+      <div class="settingRow"><button id="scheduleLocation" class="wt-btn control">确认迁移</button><button id="dismissLocation" class="wt-btn quiet link">取消</button></div>
+    </div>
+    <div id="pendingLocation" hidden><p id="locationNote"></p><button id="undoLocation" class="wt-btn control">取消迁移</button></div>
+    <p id="folderError" role="alert"></p>
+    <div class="storageRow divided">
+      <h2>词库与短语备份 <span id="backupUsage"></span></h2>
+      <div class="settingRow">
+        <select class="wt-input" id="limitMode" aria-label="备份保留方式"><option value="mb">按容量</option><option value="records">按条数</option><option value="forever">永久保留</option></select>
+        <input class="wt-input" id="backupLimit" type="number" min="1" max="2147483647" step="1" required aria-label="备份上限"><span id="limitUnit">MB</span>
+      </div>
+    </div>
+    <div id="limitTrack" aria-hidden="true" hidden><span id="wordFill"></span><span id="phraseFill"></span></div>
+    <div id="backupSplit">
+      <span id="wordPart"></span><span id="phrasePart"></span>
+    </div>
+    <p id="retentionHelp"></p>
+    <label id="trimConsent" hidden><input type="checkbox" id="trimConfirm"><span></span></label>
+    <div class="settingRow">
+      <button id="manageData" class="wt-btn control">清理备份…</button>
+      <button id="storageFolder" class="wt-btn quiet link" data-local-folder="backups">打开备份目录</button>
+    </div>
+    <div class="storageRow divided">
+      <h2>界面缓存 <span id="webUsage"></span></h2>
+      <div class="settingRow">
+        <label for="cacheLimit">缓存上限</label>
+        <input id="cacheLimit" class="wt-input" type="number" min="1" max="2047" step="1" required><span>MB</span>
+        <button id="clearWebCache" class="wt-btn control">清理缓存</button>
+        <button class="wt-btn quiet link" data-local-folder="webview">打开运行目录</button>
+      </div>
+    </div>
+    <p>启动、刷新和保存词库后会检查并清理超限缓存。调低上限时可确认立即清理。关闭所有 WDM 窗口再打开，WebView2 会采用新上限。</p>
+    <div id="cacheReview" class="settingRow" hidden><span>清理界面缓存？词库、设置和备份都会保留。</span><button id="cacheCancel" class="wt-btn control">取消</button><button id="cacheConfirm" class="wt-btn danger">确认清理</button></div>
+    <p id="storageStatus" role="status"></p>
+  </section>
+  <section id="aboutPrefs" aria-labelledby="aboutTab" hidden>
+    <div class="productInfo">
+      <div class="wtmLandscape" aria-hidden="true">
+    <div class="wtmSun"></div>
+    <svg class="wtmShores" viewBox="0 0 1120 320" preserveAspectRatio="none" fill="currentColor">
+      <defs>
+        <linearGradient id="wtmMist" x2="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".19"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity=".025"/>
+        </linearGradient>
+        <linearGradient id="wtmLake" x2="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".13"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+        </linearGradient>
+        <path id="wtmFir" d="M0-30Q-.8-24-3-19L-1-20Q-2-16-5-13L-2-14Q-4-9-7-7L-4-8L-8-4L-1-5V0H1V-5L8-4L4-8L7-7Q3-10 2-14L5-13Q2-16 1-20L3-19Z"/>
+      </defs>
+      <path fill="url(#wtmMist)" d="M0 143Q43 134 77 149C129 173 136 162 176 149S227 112 255 127Q280 142 299 142C323 143 344 175 397 180L490 215H0Z
+        M662 217Q698 199 728 192C753 187 780 153 819 153C845 153 875 110 902 111C925 112 932 145 982 138Q1044 129 1120 96V217Z"/>
+      <path fill="url(#wtmMist)" d="M0 116C38 123 53 154 94 151S149 144 182 164C230 192 270 172 305 187S383 203 453 217H0Z
+        M719 218C787 205 817 169 851 173S927 186 965 156Q987 139 1010 142C1040 147 1088 111 1120 128V218Z"/>
+      <path opacity=".135" d="M0 152C51 148 76 183 108 181C170 177 179 201 218 201Q266 201 329 218H0Z
+        M772 218C836 214 867 193 907 195S990 180 1013 166C1051 145 1077 162 1120 139V218Z"/>
+      <path opacity=".22" d="M0 175C53 194 64 181 95 200S167 212 211 218H0Z
+        M908 218C967 213 995 192 1030 190S1087 161 1120 172V218Z"/>
+      <path fill="url(#wtmLake)" d="M0 218H1120V313H0Z"/>
+      <path fill="url(#wtmLake)" d="M0 218H200C126 222 155 232 92 232Q40 236 0 257Z
+        M907 218H1120V264Q1090 243 1059 244C1022 243 1006 224 907 218Z"/>
+      <g opacity=".38">
+        <path d="M976 218Q997 216 1001 213T1018 210Q1040 202 1064 207Q1073 208 1088 200T1120 199V218Z"/>
+        <use href="#wtmFir" transform="translate(1008 213) scale(.42)"/>
+        <use href="#wtmFir" transform="translate(1017 211) scale(.62)"/>
+        <use href="#wtmFir" transform="translate(1024 210) scale(.37)"/>
+        <use href="#wtmFir" transform="translate(1039 208) scale(.7)"/>
+        <use href="#wtmFir" transform="translate(1049 207) scale(1.05)"/>
+        <use href="#wtmFir" transform="translate(1059 209) scale(.6)"/>
+        <use href="#wtmFir" transform="translate(1066 208) scale(.4)"/>
+        <use href="#wtmFir" transform="translate(1095 202) scale(.55)"/>
+        <use href="#wtmFir" transform="translate(1106 200) scale(.86)"/>
+        <use href="#wtmFir" transform="translate(1115 201) scale(.51)"/>
+      </g>
+      <path fill="#e2ac5d" opacity=".55" d="M943 222H982L958 224ZM923 229H969L943 230ZM952 233H996L970 235ZM930 240H984L956 242ZM944 253H973L961 255Z"/>
+      <g fill="none" stroke="currentColor" opacity=".23" stroke-linecap="round">
+        <path d="M0 218H307m6 0h39M0 223h72m17 0h39m144 0h24M29 231h73m40-3h48m52 11h49m-117 17h95M0 266h85m36 11h38"/>
+        <path d="M1120 218H785m-35 0h18m112 8h37m18 0h63m27-3h95m-64 12h45m-295 7h85m38-5h22m25 11h122m-259 12h64m14 0h15m-2 16h80"/>
+      </g>
+      <g fill="var(--sky-edge)" opacity=".78">
+        <path d="M0 205Q67 203 133 207Q75 206 0 210ZM175 183Q264 179 337 184Q277 182 175 183Z
+          M855 198Q960 190 1047 195Q954 194 855 198ZM948 104Q1049 99 1120 104Q1041 103 948 104Z"/>
+        <path d="M0 237H130L0 240ZM60 248H191L133 250ZM207 233H324L229 235ZM238 265H350L284 267Z
+          M815 232H928L884 234ZM909 222H1026L972 225ZM980 253H1120V256ZM880 268H1035L975 271Z"/>
+      </g>
+      <path opacity=".26" d="M0 46C117 4 209 98 363 49C208 102 116 7 0 47ZM17 59C92 31 163 73 239 73C163 75 88 32 17 59Z
+        M1120 32C1025 19 911 90 776 51C914 93 1022 22 1120 33ZM1120 46Q1072 43 996 66Q1082 44 1120 47Z"/>
+      <path fill="#daa05a" opacity=".64" d="M178 41Q268 69 319 37Q273 72 178 41Z"/>
+    </svg>
+    <svg class="wtmBirds" viewBox="0 0 100 52" fill="currentColor">
+      <path d="M0 31Q10 29 17 36Q19 26 32 24Q23 28 18 41Q12 34 0 31ZM41 12Q50 11 54 16Q59 8 70 8Q60 11 55 20Q50 15 41 12ZM77 39Q83 36 89 39Q91 33 99 30Q92 35 90 42Q85 38 77 39Z"/>
+    </svg>
+    <svg class="wtmSail" viewBox="0 0 64 52" fill="currentColor">
+      <path d="M0 44Q32 49 64 41L55 48Q37 51 8 48ZM34 0H35V46H34Z"/>
+      <path d="M31 5Q14 19 11 41L31 38Z" opacity=".78"/>
+      <path d="M38 10Q44 24 56 38L38 40Z" opacity=".58"/>
+      <path d="M33 0Q28 3 19 1Q26 6 33 5Z" fill="#d59943"/>
+      <path opacity=".28" d="M7 53H56L31 56H23ZM10 59H36L22 61ZM39 57H51L45 59ZM27 64H51L36 66ZM17 70H32L27 72Z"/>
+    </svg>
+  </div>
+      <img width="72" height="72" alt="" src="data:image/png;base64,BRAND_DATA">
+      <h2>清风输入法词库管理器</h2><div lang="en">WindInput Dictionary Manager · WDM</div>
+      <p>管理清风输入法的词库、词条与短语。</p>
+      <div class="releaseRow">预览版 <strong id="currentRelease">WDM_VERSION</strong></div>
+    </div>
+    <div class="aboutBody">
+      <details><summary>开源许可与第三方组件</summary>
+        <p>WDM · LGPL-3.0-only</p>
+        <p>通用界面、排版与窗口组件源自 WindInput Theme Manager，已针对词库管理进行调整。</p>
+        <p lang="en">Copyright © 2026 WindInput Theme Manager contributors · LGPL-3.0-only</p>
+        <p>Microsoft Edge WebView2 SDK · BSD-3-Clause<br>Tomlyn · BSD-2-Clause<br>.NET 支持库 · MIT</p>
+        <p>许可与第三方声明见程序目录中的 LICENSE 和 LICENSES。WebView2 Runtime 由系统单独安装。</p>
+      </details>
+    </div>
+  </section>
+  </div>
+  <div id="settingsActions">
+    <span id="settingsStatus" role="status"></span>
+    <div class="actions">
+      <button id="discard" class="wt-btn control">取消</button>
+      <button id="saveOptions" data-key-label="保存设置" class="wt-btn primary">保存设置</button>
+    </div>
+  </div>
+  <div id="exitGuard" role="group" aria-labelledby="exitQuestion" hidden>
+    <span id="exitQuestion" role="alert"></span>
+    <div class="actions">
+      <button id="exitStay" class="wt-btn control">继续编辑</button>
+      <button id="exitDiscard" class="wt-btn quiet link">放弃修改</button>
+      <button id="exitSave" class="wt-btn primary">保存并离开</button>
+    </div>
+  </div>
+</main>
+<dialog id="editExit" aria-labelledby="editQuestion">
+  <h2 id="editQuestion">编辑内容尚未保存</h2>
+  <div class="organizerButtons">
+    <button id="editStay" class="wt-btn primary" autofocus>继续编辑</button>
+    <button id="editDiscard" class="wt-btn control">放弃修改并关闭</button>
+  </div>
+</dialog>
+<dialog id="compatibility" aria-labelledby="versionTitle">
+  <h2 id="versionTitle">请检查清风输入法版本</h2>
+  <p id="versionReason" role="alert"></p>
+  <p>请升级清风输入法后重新检测，或选择已安装的新版目录。</p>
+  <p id="versionDraft" hidden>重新检测成功或关闭窗口后，设置页未保存的修改和未应用的目录将被放弃。</p>
+  <label for="versionInstall">清风安装目录</label>
+  <div class="line"><input id="versionInstall" class="wt-input" type="text" spellcheck="false"><button id="versionPick" class="wt-btn control">浏览…</button></div>
+  <label for="versionUser">用户数据目录</label>
+  <div class="line"><input id="versionUser" class="wt-input" type="text" spellcheck="false"><button id="versionUserPick" class="wt-btn control">浏览…</button></div>
+  <div class="organizerButtons"><button id="versionRetry" class="wt-btn primary">重新检测</button></div>
+</dialog>
+<dialog id="dataDialog" aria-labelledby="dataTitle">
+  <h2 id="dataTitle">清理备份</h2>
+  <div id="dataContents">
+    <div class="cleanupOptions">
+      <label>清理范围<select id="backupScope" class="wt-input"></select></label>
+      <label id="retainLabel">保留方式<select id="backupKeep" class="wt-input">
+        <option value="10">保留最近 10 条</option><option value="30">保留最近 30 条</option>
+        <option value="50">保留最近 50 条</option><option value="0">全部清理</option>
+      </select></label>
+    </div>
+    <p id="backupStats"></p>
+    <p id="backupContext"></p>
+    <p id="cleanupEstimate" role="status"></p>
+    <p id="cleanupSkipped"></p>
+  </div>
+  <div id="cleanupReview" hidden>
+    <strong id="cleanupSummary"></strong>
+    <p id="cleanupUser"></p>
+    <p id="cleanupDetails"></p>
+    <p>删除的保存记录无法恢复。清风词库、短语和 WDM 设置都会保留。</p>
+  </div>
+  <div id="dataStatus" class="wt-notice" role="status"></div>
+  <div class="organizerButtons">
+    <button class="wt-btn control" id="dataClose">关闭</button>
+    <button class="wt-btn control" id="previewCleanup" disabled>核对清理范围</button>
+    <button class="wt-btn danger" id="confirmCleanup" hidden>确认永久删除</button>
+  </div>
+</dialog>
+<dialog id="organizer" aria-labelledby="organizerTitle">
+  <h2 id="organizerTitle"></h2>
+  <div id="organizerBody"></div>
+  <div id="organizerError" class="wt-notice" data-state="error" role="alert"></div>
+  <div class="organizerButtons"><button id="organizerExtra" class="danger" hidden></button><button id="organizerCancel" class="wt-btn control">取消</button><button id="organizerSave" class="wt-btn primary">确定</button></div>
+</dialog>
+<div id="orgStatus" role="status" hidden></div>
+<script>/*script*/</script>
+</body></html>

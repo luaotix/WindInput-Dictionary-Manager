@@ -1,0 +1,59 @@
+#sidebar{position:relative;--sidebar-tight:0;font-size:clamp(min(12px,.92rem),calc(.92rem - .15rem * var(--sidebar-tight)),.92rem);
+  font-weight:var(--weight-body);font-variation-settings:var(--axes);font-optical-sizing:var(--optical)}
+#sidebar .brand strong{font-size:calc(1.28rem - .16rem * var(--sidebar-tight))}
+#sidebarGrip{position:absolute;top:0;bottom:0;right:-4px;width:9px;cursor:col-resize;touch-action:none;outline:none}
+#sidebarGrip::before{content:"";position:absolute;inset:10px 4px;background:var(--line);opacity:.55}
+#sidebarGrip:is(:hover,:focus-visible,.dragging)::before{inset-inline:3px;opacity:1;background:var(--focus);border-radius:2px}
+:root{--scroll-size:5px}
+.autoScroll::-webkit-scrollbar{width:var(--scroll-size);height:var(--scroll-size)}
+.autoScroll::-webkit-scrollbar-thumb{background:transparent}
+.autoScroll.scrolling::-webkit-scrollbar-thumb{background:var(--thumb);background-clip:padding-box}
+.autoScroll::-webkit-scrollbar-thumb:hover,.autoScroll::-webkit-scrollbar-thumb:active{background:var(--thumb-hover)}
+/* 轻底纹不覆盖悬停、选中和正在查看的状态。 */
+#results .rowWrap:nth-child(even){background:color-mix(in srgb,var(--accent) 7%,transparent)}
+#results .rowWrap:hover button:not(.selected){background:var(--hover)}
+#results .rowWrap:has(input:checked) button{background:var(--selected);color:var(--ink)}
+#results .rowWrap button.selected{font-weight:var(--weight-selected)}
+#batch{padding:6px 10px;gap:6px;margin-bottom:10px;background:var(--bar);border:1px solid var(--line);border-radius:var(--radius-panel)}
+#batch button{padding:5px 9px;min-height:var(--control-height);font-size:var(--type-control)}
+.labels>span{align-self:stretch;display:flex;align-items:center}
+.labels>[data-col=weight]{justify-content:flex-end}
+.labels [data-sort]{cursor:grab;touch-action:none}
+.labels [data-sort].moving{cursor:grabbing;color:var(--accent);background:var(--selected);position:relative;z-index:2;box-shadow:var(--shadow-card)}
+.labels [data-insert]::before{content:"";position:absolute;height:100%;width:2px;z-index:2;background:var(--accent)}
+.labels [data-insert=before]::before{left:calc(-1px - var(--column-gap)/2)}
+.labels [data-insert=after]::before{right:calc(-1px - var(--column-gap)/2)}
+.labels button{padding:3px 0;gap:5px;justify-content:flex-start;font:inherit;white-space:nowrap;outline-offset:1px}
+.labels button::after{content:'↕';opacity:.52;font-size:.88em}
+.labels button[data-order=descending]::after{content:'↓';opacity:1}
+.labels button[data-order=ascending]::after{content:'↑';opacity:1}
+.labels button:not([data-order=none]){color:var(--accent);font-weight:var(--weight-selected)}
+.labels button:enabled:hover:not(.moving){background:transparent;color:var(--accent)}
+.labels .grip{z-index:1}
+.dot.phrase{background:var(--mark-orange)}
+#phraseInfo{font-size:.92rem;margin-top:9px;color:var(--muted)}
+#phraseText{display:block;resize:vertical;min-height:6.8rem;width:100%;padding:8px;font-size:1rem;line-height:1.5;user-select:text;color:var(--ink)}
+#phraseText:focus{outline:1px solid var(--focus)}
+@media(max-width:1000px){
+  #batch{gap:4px;font-size:.86rem;padding:4px 6px}#batch button{padding:4px}
+  #selectedCount{font-size:.94em}
+}
+@container(max-width:530px){
+  .labels button{gap:1px}
+  .labels button[data-order=none]::after{display:none}
+}
+@media(max-height:640px){
+  #batch{margin-bottom:5px;padding-block:3px}
+  #browse:has(#batch:not([hidden])) .heading{margin-block:4px}
+  #browse:has(#batch:not([hidden])) #lookup:has(#quick:not([hidden])){max-height:23vh}
+}
+
+#tempFilters,#tempFilters label{display:flex;align-items:center;gap:6px}
+#tempFilters{gap:6px 18px;flex-wrap:wrap;color:var(--muted);font-size:var(--type-control);margin-bottom:10px}
+#tempFilters input{width:5.4rem;min-height:var(--control-height);padding:3px 7px;font-size:inherit}
+#tempInfo,[data-col=uses],[data-col=lastUsed],[data-col=idle]{font-variant-numeric:tabular-nums}
+#tempInfo{display:grid;gap:7px;color:var(--muted);font-size:var(--type-meta);margin-top:var(--space-3)}
+#tempInfo div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px}
+#tempInfo time{color:var(--ink);user-select:text}
+#tempInfo small{font-size:inherit;line-height:1.5}
+.facts #weightFact{text-align:right;font-variant-numeric:tabular-nums}

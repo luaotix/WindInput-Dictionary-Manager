@@ -1,0 +1,36 @@
+/* 引入 design.css 与 themes.css 后使用。保留原生控件的键盘行为。 */
+#themeChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:1rem;margin:1rem 0}
+#themeChoices label{cursor:pointer;display:block;overflow:hidden;border:1px solid var(--control-line);border-radius:var(--radius-panel);background:var(--panel);font-size:1rem}
+#themeChoices label:hover{border-color:var(--focus)}
+#themeChoices label:has(:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#themeChoices label:has(:focus-visible){outline:2px solid var(--focus);outline-offset:4px}
+#themeChoices svg{display:block;width:100%;height:auto;background:var(--paper);background-image:var(--window-fill)}
+#themeChoices span{display:flex;gap:.7em;align-items:center;padding:.6em 1em;border-top:1px solid var(--line)}
+#themeChoices input{margin:0;accent-color:var(--accent);width:1.12em;height:1.12em}
+
+.wt-btn,.wt-input{
+  box-sizing:border-box;min-height:var(--control-height);min-width:0;max-width:100%;padding:6px 12px;
+  border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--field);
+  font-size:var(--type-control);color:var(--ink)
+}
+.wt-btn{background:var(--control);font-weight:var(--weight-control);cursor:pointer}
+.wt-btn.quiet{border-color:transparent;background:none;color:var(--accent)}
+.wt-btn:not(:disabled):hover{background:var(--hover);border-color:var(--focus)}
+.wt-btn.primary,.wt-btn.danger{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.wt-btn.primary:not(:disabled):hover{background:var(--accent-hover)}
+.wt-btn.danger{background:var(--danger)}
+.wt-btn.danger:not(:disabled):hover{background:var(--danger-hover)}
+.wt-btn:disabled{opacity:.55;cursor:default}
+.wt-btn[aria-pressed=true]{background:var(--selected);color:var(--ink);font-weight:var(--weight-selected)}
+.wt-input:focus{background:var(--field-focus);border-color:var(--focus)}
+.wt-input:invalid{border-color:var(--error)}
+:where(.wt-btn,.wt-input,.wt-row input):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--divider);flex-wrap:wrap}
+.wt-row label{flex:1 1 auto}
+.wt-row input{accent-color:var(--accent)}
+.wt-pane{background:var(--detail-fill);border:1px solid var(--detail-border);padding:var(--space-4);min-width:0}
+.wt-preview,.wt-notice{padding:12px 16px;background:var(--panel);border-radius:var(--radius-panel);border:1px solid var(--divider);overflow-wrap:anywhere}
+.wt-notice[data-state="error"]{color:var(--error);background:var(--error-soft)}
+.wt-notice[data-state="warn"]{color:var(--warn);background:var(--warn-soft)}
+.wt-notice[data-state="ok"]{color:var(--success)}
+@media(forced-colors:active){.wt-btn,.wt-pane,.wt-input,.wt-preview{border:1px solid ButtonText}.wt-btn[aria-pressed=true],#themeChoices label:has(:checked){outline:2px solid Highlight}}

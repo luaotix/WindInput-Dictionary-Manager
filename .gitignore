@@ -1,0 +1,52 @@
+# 本机工作区与依赖上级工程的清风联调
+/local/
+/checks/
+/tests/isolated_*.py
+AGENTS.md
+wdm.paths
+
+# .NET 构建、编辑器与测试输出
+bin/
+obj/
+TestResults/
+.vs/
+.vscode/
+.idea/
+__pycache__/
+*.user
+*.suo
+*.exe
+*.dll
+*.pdb
+*.zip
+
+# WDM 便携数据和备份
+/Data/
+Backups/
+UpgradeBackups/
+WebView2/
+
+# 自定义数据目录名称不固定。配置和按用户路径命名的 JSON 均可能包含个人信息。
+*.json
+!/desktop/palettes.json
+roots.txt
+palette.txt
+window.txt
+*.original
+
+# 清风词库、词频和短语
+*.dict.yaml
+*.table.yaml
+*.toml
+
+# 本机凭据、日志与临时副本
+.env
+.env.*
+*.key
+*.pfx
+*.pem
+*.local.*
+*.private.*
+*.log
+*.bak
+*.tmp

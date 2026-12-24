@@ -1,0 +1,19 @@
+#organizer.overrideDialog{width:min(49rem,94vw);max-height:94vh;overflow:auto}
+#overrideDetails{margin-left:auto;font-size:var(--type-control)}
+#overrideDetails:not([hidden])+#compareCurrent{margin-left:0}
+#organizerBody .overrideSummary{font-size:1em;color:var(--ink);line-height:1.7}
+.overrideDialog details,.overridePath{font-size:var(--type-control)}
+.overrideDialog summary{color:var(--accent);cursor:pointer;width:fit-content}
+.overrideDialog details[open] summary{margin-bottom:.5rem}
+.overrideTools{margin-top:.45rem}
+#organizerBody #overrideFilter{width:12rem;max-width:48%}
+#overrideQuery{flex:1;min-width:0}
+.overrideList{max-height:36vh;overflow:auto;border-block:1px solid var(--line);font-size:var(--type-control);user-select:text}
+.overrideLine{display:grid;grid-template-columns:1.2fr 6em 1.5fr 1.5fr;gap:.7rem;padding:.6rem .5rem;line-height:1.5}
+.overrideLine>*{min-width:0;overflow-wrap:anywhere}
+.overrideLine:nth-child(even){background:var(--hover)}
+.overrideHead{position:sticky;top:0;background:var(--popup);color:var(--muted);border-bottom:1px solid var(--line)}
+.overrideFooter{justify-content:flex-end;font-size:var(--type-control)}
+.overrideFooter span{margin-right:auto}
+#organizerBody .overrideList p{padding:1rem;text-align:center}
+@media(max-width:900px){.heading:has(#overrideDetails:not([hidden])){flex-wrap:wrap;gap:.4rem}}

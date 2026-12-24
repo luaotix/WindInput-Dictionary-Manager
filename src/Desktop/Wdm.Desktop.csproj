@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>清风输入法词库管理器 Preview</AssemblyName>
+    <ApplicationIcon>..\..\desktop\app.ico</ApplicationIcon>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <PublishReferencesDocumentationFiles Condition="'$(Configuration)' == 'Release'">false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UiTest)' == 'true'">
+    <AssemblyName>Wdm.UiTest</AssemblyName>
+    <DefineConstants>$(DefineConstants);UI_TEST</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UseLocalPaths)' == 'true' And '$(UiTest)' != 'true'">
+    <DefineConstants>$(DefineConstants);LOCAL_PATHS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UiTest)' == 'true'">
+    <Compile Include="../../tests/UiTest.cs" />
+    <Compile Include="../../tests/UiWorkspaceTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Wdm.Core.csproj" />
+    <Reference Include="System.Web.Extensions"/>
+    <Reference Include="System.Drawing"/>
+    <Reference Include="System.Windows.Forms"/>
+    <!-- 保留 WinForms 和 x64 加载器的原有布局。 -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2210.55" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(PkgMicrosoft_Web_WebView2)\lib\net45\Microsoft.Web.WebView2.Core.dll" />
+    <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="$(PkgMicrosoft_Web_WebView2)\lib\net45\Microsoft.Web.WebView2.WinForms.dll" />
+    <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\desktop\*.js;..\..\desktop\*.css;..\..\desktop\index.html;..\..\desktop\palettes.json;..\..\desktop\brand.png;..\..\desktop\app.ico"
+             Link="desktop\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\LICENSES\GPL-3.0.txt;..\..\LICENSES\Tomlyn-LICENSE.txt;..\..\LICENSES\WebView2-LICENSE.txt;..\..\LICENSES\WebView2-NOTICE.txt;..\..\LICENSES\dotnet-MIT.txt;..\..\LICENSES\dotnet-9-NOTICE.txt;..\..\LICENSES\dotnet-10-NOTICE.txt"
+             Link="LICENSES\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions"/>
+    <Compile Remove="UiTest.cs;UiWorkspaceTests.cs"/>
+    <ProjectReference Include="../src/Core/Wdm.Core.csproj"/>
+  </ItemGroup>
+</Project>

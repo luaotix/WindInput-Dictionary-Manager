@@ -1,0 +1,27 @@
+.danger:not(.wt-btn){color:var(--danger)}
+button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)}
+#single,#batch,.buttons{display:flex;align-items:center;gap:8px}
+#single{margin:12px 0;flex-wrap:wrap;font-size:var(--type-control)}
+#single span{color:var(--muted)}
+#batch{font-size:.94rem;padding-top:10px;flex-wrap:wrap}
+#selectedCount{margin-right:auto;font-weight:var(--weight-emphasis)}
+.rowWrap{position:relative}
+.rowWrap input,.labels input{margin:0;width:var(--icon-small);height:var(--icon-small);accent-color:var(--accent);cursor:pointer}
+.rowWrap input,.labels input{position:absolute;top:50%;transform:translateY(-50%);left:17px}
+.rowWrap:has(input:checked) button{background:var(--pale)}
+#editor{display:flex;flex-direction:column;min-width:0;width:clamp(280px,29vw,390px);overflow:auto}
+#editor .line,#editor .buttons{flex:none}
+#editor .line{align-items:center}
+#fields{flex:1;overflow:auto;padding:3px 6px 10px 0}
+#fields label{display:block;font-weight:var(--weight-emphasis);margin:12px 0 5px}
+#fields .wt-input{display:block;width:100%;font-size:1rem}
+#fields p{margin-top:12px;line-height:1.7;overflow-wrap:anywhere;color:var(--muted);font-size:var(--type-control)}
+#fields .sample p{margin:0;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text)}
+#fields .sample{margin-top:12px}
+#failure{max-height:80px;overflow:auto;overflow-wrap:anywhere;font-size:var(--type-control)}
+#editor .buttons{justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+@container(max-width:600px){.rowWrap input,.labels input{left:10px}}
+@container(max-width:420px){.columns{--check-space:18px}.rowWrap input,.labels input{width:13px;height:13px}}
+@media(max-width:940px){#editor{width:244px;padding:11px}#single{gap:3px}#single button{padding-inline:7px}#add{padding-inline:8px}header{gap:6px}.search{gap:5px;padding-inline:7px}}
+@media(max-width:790px){#refresh{font-size:0;padding:7px}#refresh svg{width:17px;height:17px}}
+@media(max-width:725px){.work:has(#editor:not([hidden])) #tablebox{display:none}#editor{width:100%}}

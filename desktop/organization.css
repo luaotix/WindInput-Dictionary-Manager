@@ -1,0 +1,66 @@
+.folderNav,#organizeBar,#assignBar,.bookGroup,.bookInfo,.rowActions,.access,.organizerButtons,.protectToggle,.swatches,.bookLine.head span:first-child{display:flex;align-items:center;gap:.65rem;min-width:0}
+.folderNav{margin:8px 4px 0;padding:5px 0 0 7px;border-top:1px solid var(--line);color:var(--muted);font-size:.95em}
+#sideCreate{margin-left:auto;width:28px;height:26px;justify-content:center;font-size:1.3em}
+#books{border:0;margin:0}
+#books .foldRow{margin-top:3px}
+#books .foldRow button+button{flex:1;min-width:0}
+#books .foldRow[data-folder=system]{border-top:1px solid var(--line);padding-top:5px;margin-top:8px}
+.source svg{width:1em;color:var(--muted)}
+#organizeBar{gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+#organizeHelp,.bookGroup small,.bookTitle small,#organizer p{font-size:.88em;color:var(--muted)}
+#assignBar{flex-wrap:wrap}
+#assignFolder{max-width:14em}
+#organizeHelp{flex:1;min-width:12em}
+.bookTable .bookLine{grid-template-columns:minmax(0,2.4fr) minmax(7.3em,1fr) .78fr 6em 6em;padding-block:5px}
+.bookTable .bookLine>:nth-child(n+4){text-align:center;justify-content:center}
+.bookTable .bookLine.head span:first-child{padding-left:calc(1.2rem + .65rem)}
+.bookTable input,.protectToggle input{width:1.05rem;height:1.05rem;accent-color:var(--accent);margin:0;flex:none;cursor:pointer}
+.bookGroup{background:color-mix(in srgb,var(--selected) 42%,var(--card));padding:5px 18px;min-height:2.5rem;border-bottom:1px solid var(--divider)}
+.bookGroup strong,.bookTitle b,.bookTitle small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.bookGroup strong{font-weight:var(--weight-selected)}.bookTitle b{font-weight:var(--weight-name)}
+.emptyFolder{margin-left:auto}
+.bookTitle{display:grid;gap:2px;justify-content:stretch;text-align:left;padding:3px 0}
+.bookInfo .bookTitle:hover{background:transparent}
+.bookLine:has(:checked){background:color-mix(in srgb,var(--selected) 60%,transparent)}
+.dragGrip,.orgTool{display:grid;place-items:center;color:var(--muted);flex:none}
+.dragGrip{width:1.2rem;height:1.8rem;opacity:.65;cursor:grab}
+.dragGrip:hover{opacity:1;color:var(--accent)}
+.dragGrip svg{stroke-width:3px}
+.orgTool{padding:.32em}
+.orgTool svg,.access svg{width:1.05em;height:1.05em}
+.rowActions{gap:.4em}
+.access{gap:.35em;font-size:.9em;padding:.38em .4em;color:var(--muted)}
+button.access{background:color-mix(in srgb,var(--mark-teal) 10%,transparent);color:var(--mark-teal)}
+button.access.protected{background:color-mix(in srgb,var(--mark-orange) 13%,transparent);color:var(--mark-orange)}
+.draggable{touch-action:none}
+.sortingBooks *{cursor:grabbing!important}
+.dragging{opacity:.42}
+[data-drop=before]{box-shadow:inset 0 2px var(--accent)}
+[data-drop=after]{box-shadow:inset 0 -2px var(--accent)}
+[data-drop=inside]{background:var(--selected);outline:1px solid var(--accent);outline-offset:-1px}
+:is(#organizer,#compatibility,#dataDialog,#editExit){width:min(27rem,94vw);color:var(--ink);background:var(--popup);border:1px solid var(--line);border-radius:var(--radius-overlay);padding:1.5rem;box-shadow:var(--shadow-pane);overflow-wrap:anywhere}
+:is(#organizer,#dataDialog,#editExit)::backdrop{background:color-mix(in srgb,var(--shadow) 28%,transparent)}
+#editExit .organizerButtons{justify-content:flex-end;flex-wrap:wrap}
+#organizerTitle{margin:0 0 1rem;font-size:1.22em}
+#organizerBody{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem}
+#organizerBody p{margin:0;line-height:1.55;user-select:text}
+#organizerBody label{font-weight:var(--weight-control)}
+#organizerBody label:not(:first-child){margin-top:.5rem}
+#organizerBody input[type=text],#organizerBody select{width:100%;font-size:1rem}
+.swatches{gap:.85rem;padding:.25rem}
+.swatches button{width:1.5rem;height:1.5rem;border-radius:50%;padding:0}
+.swatches button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
+.swatches input{height:2rem;width:2.4rem;cursor:pointer}
+#organizerError{margin-top:.6rem}
+.organizerButtons{margin-top:1.25rem}
+#organizerCancel{margin-left:auto}
+#orgStatus{position:fixed;z-index:20;bottom:1.4rem;left:50%;transform:translateX(-50%);background:var(--toast);color:var(--on-accent);padding:.65rem 1rem;border-radius:var(--radius-overlay);max-width:90vw;overflow-wrap:anywhere;pointer-events:none;box-shadow:var(--shadow-pane)}
+@media(max-width:1000px){
+ .bookGroup{padding-inline:10px}
+ .bookTable .bookLine{grid-template-columns:minmax(0,1fr) 5em 5.4em 5.5em;gap:6px}
+ .bookTable .bookLine>:nth-child(2){display:none}
+ .rowActions{gap:0}
+ .bookTable .bookLine>:nth-child(3){padding-right:.35em}
+}
+@media(max-width:740px){.bookTable .bookLine{grid-template-columns:minmax(0,1fr) 5em 5.5em}.bookTable .bookLine>:nth-child(3),#organizeHelp,.emptyFolder{display:none}}
+#orgStatus[data-state=error]{background:var(--error-soft);color:var(--error);border:1px solid var(--error)}
