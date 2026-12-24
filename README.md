@@ -13,18 +13,22 @@ WindInput Dictionary Manager 是一款 Windows 桌面工具，可以在同一个
 - **批量编辑**　跨页选择用户词条，批量调权、移动或删除。临时词库支持按使用次数和闲置天数筛选。
 - **管理短语**　按分组和适用方案查看系统短语，维护用户短语分库。命令和占位符按原文显示，WDM 不执行其中的命令。
 
+## 下载与运行
+
+在 [GitHub Releases](https://github.com/luaotix/WindInput-Dictionary-Manager/releases/latest) 下载文件名以 `-windows-x64.zip` 结尾的便携包，完整解压到可写目录，运行 `清风输入法词库管理器.exe`。
+
+运行环境为 Windows x64、.NET Framework 4.8、WebView2 Runtime 和清风输入法 **0.137.0-beta.2 或更高版本**。
+
+首次打开时，WDM 会检测清风版本。使用自定义安装目录时，请在「设置 → 常规 → 词库位置」核对清风安装目录和用户数据目录。按 **Ctrl+F** 搜索，点击词条即可查看来源。
+
 ## 从源码运行
 
-运行环境为 Windows x64、.NET Framework 4.8、WebView2 Runtime 和清风输入法 **0.137.0-beta.2 或更高版本**。构建还需要 PowerShell 7 和 .NET SDK，首次还原依赖时需要访问 NuGet。
-
-在项目根目录打开 PowerShell，运行以下命令。
+构建需要 PowerShell 7 和 .NET SDK，首次还原依赖时需要访问 NuGet。在项目根目录运行以下命令即可启动开发预览版。
 
 ```powershell
 ./build.ps1
 & './src/Desktop/bin/Release/net48/清风输入法词库管理器 Preview.exe'
 ```
-
-首次打开时，WDM 会检测清风版本。使用自定义安装目录时，请在「设置 → 常规 → 词库位置」核对清风安装目录和用户数据目录。按 **Ctrl+F** 搜索，点击词条即可查看来源。
 
 ## 数据保护
 
@@ -32,7 +36,7 @@ WindInput Dictionary Manager 是一款 Windows 桌面工具，可以在同一个
 
 独立版首次使用默认把个人数据放在程序旁的 `Data/`。更换程序目录后，可在「设置 → 存储管理 → 使用已有目录」接回原有配置和操作备份。要将当前数据复制到新位置，请选择「迁移到空目录」。两项操作均在下次启动时生效。
 
-升级前关闭所有 WDM 窗口，将新版便携包解压覆盖到原程序目录，保留 `Data/`、`data-location.json` 和自备的 `wdm.paths`。首次升级旧格式时会先备份并校验个人配置。制作便携包请运行 `./build.ps1 -Package`，详见[分发说明](docs/development.md#本地数据与源码分发)。
+升级前关闭所有 WDM 窗口，将新版便携包解压覆盖到原程序目录，保留 `Data/`、`data-location.json` 和自备的 `wdm.paths`。首次升级旧格式时会先备份并校验个人配置。制作正式版便携包请运行 `./build.ps1 -Stable`，详见[分发说明](docs/development.md#本地数据与源码分发)。
 
 WDM 的个人数据目录可能包含完整词库、短语备份和搜索记录。反馈问题时，请使用示例词条并遮盖截图中的个人路径。详见[路径与数据](docs/usage.md#路径与数据)。
 

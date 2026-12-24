@@ -62,8 +62,10 @@ if ((Get-Content "$out/result.txt" -Raw -ErrorAction Stop).Trim() -ne 'PASS') {
 日常构建先输出到 `src/Desktop/obj/WdmPreview/`，再按运行文件清单更新固定入口。独立打包使用下列命令，禁用项目根目录路径回退，输出到全新的 `checks/release-<GUID>/`，保留固定预览入口和个人文件。
 
 ```powershell
-./build.ps1 -Package
+./build.ps1 -Stable
 ```
+
+正式包为 `WDM-<版本>-windows-x64.zip`，入口为 `清风输入法词库管理器.exe`。使用 `-Package` 代替 `-Stable` 可单独生成带 Preview 标识的预览包。两种打包方式都可以加上 `-Test` 运行核心回归。验证正式版界面时，在窗口测试构建命令中追加 `-p:WdmStable=true`。
 
 仅取脚本输出的 ZIP 作为便携包。核对包内程序、`desktop/`、运行依赖、`LICENSE` 和 `LICENSES/` 完整，排除 `wdm.paths`、`data-location.json`、`Data/` 和测试输出。依赖或界面入口调整时同步检查 [build.ps1](../build.ps1) 的清单。验证覆盖升级时使用旧版程序与合成数据，分别检查默认和自定义目录，重启两次确认配置副本只生成一次。
 

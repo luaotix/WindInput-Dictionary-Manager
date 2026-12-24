@@ -6,11 +6,15 @@
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <PublishReferencesDocumentationFiles Condition="'$(Configuration)' == 'Release'">false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(WdmStable)' == 'true'">
+    <AssemblyName>清风输入法词库管理器</AssemblyName>
+    <DefineConstants>$(DefineConstants);WDM_STABLE</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(UiTest)' == 'true'">
     <AssemblyName>Wdm.UiTest</AssemblyName>
     <DefineConstants>$(DefineConstants);UI_TEST</DefineConstants>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(UseLocalPaths)' == 'true' And '$(UiTest)' != 'true'">
+  <PropertyGroup Condition="'$(UseLocalPaths)' == 'true' And '$(UiTest)' != 'true' And '$(WdmStable)' != 'true'">
     <DefineConstants>$(DefineConstants);LOCAL_PATHS</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(UiTest)' == 'true'">

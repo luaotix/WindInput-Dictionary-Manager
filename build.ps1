@@ -1,15 +1,16 @@
 [CmdletBinding()]
-param([switch]$Test,[switch]$Package)
+param([switch]$Test,[switch]$Package,[switch]$Stable)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $output = Join-Path $PSScriptRoot 'src/Desktop/bin/Release/net48'
-    $name = '清风输入法词库管理器 Preview'
+    if ($Stable) { $Package = $true }
+    $name = if ($Stable) { '清风输入法词库管理器' } else { '清风输入法词库管理器 Preview' }
     $preview = Join-Path $output "$name.exe"
     # 构建与个人目录隔离。发布始终使用全新目录，固定预览只替换程序清单里的文件。
     $stage = if ($Package) { "checks/release-$([guid]::NewGuid().ToString('N'))" } else { 'src/Desktop/obj/WdmPreview' }
     if ($Package) {
-        dotnet build src/Desktop/Wdm.Desktop.csproj -c Release -p:UseSharedCompilation=false -p:UseLocalPaths=false -o $stage
+        dotnet build src/Desktop/Wdm.Desktop.csproj -c Release -p:UseSharedCompilation=false -p:UseLocalPaths=false "-p:WdmStable=$($Stable.IsPresent)" -o $stage
     } else {
         foreach ($process in Get-Process -Name $name -ErrorAction SilentlyContinue) {
             if ($process.Path -eq $preview) { throw '预览窗口正在运行，请先保存并关闭。' }
@@ -41,14 +42,15 @@ try {
     }
     if ($Package) {
         $version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $stage "$name.exe")).Version.ToString(3)
-        $archive = Join-Path $stage "WDM-$version-Preview.zip"
+        $suffix = if ($Stable) { 'windows-x64' } else { 'Preview' }
+        $archive = Join-Path $stage "WDM-$version-$suffix.zip"
         $zip = [IO.Compression.ZipFile]::Open($archive, [IO.Compression.ZipArchiveMode]::Create)
         try {
             foreach ($relative in $files) {
                 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $stage $relative),$relative)
             }
         } finally { $zip.Dispose() }
-        Write-Host "独立预览包 $archive"
+        Write-Host "便携包 $archive"
     } else {
         foreach ($folder in $output,(Join-Path $output 'desktop'),(Join-Path $output 'LICENSES')) {
             $created = [IO.Directory]::CreateDirectory($folder)

@@ -384,6 +384,12 @@ partial class MainWindow
             await Wait("!dirtySettings() && document.documentElement.dataset.uiTheme==='nord' && $('uiSize').value==='14'");
             await web.ExecuteScriptAsync("$('aboutTab').click()");
             await Wait("settingsTab==='about' && !$('aboutPrefs').textContent.includes('本机数据') && !$('aboutData')");
+            await Wait("$('currentRelease').textContent==='" + WdmInfo.Version + "'");
+#if WDM_STABLE
+            await Wait("$('currentRelease').parentElement.textContent.includes('正式版')");
+#else
+            await Wait("$('currentRelease').parentElement.textContent.includes('预览版')");
+#endif
             await Capture("about");
             await web.ExecuteScriptAsync("$('storageTab').click()");
             await Wait("settingsTab==='storage' && !!usageInfo && $('profileDir').value.includes('TestProfile') && $('profileSize').textContent.includes('共') && +$('backupLimit').value===5 && +$('cacheLimit').value===5 && !$('cacheLimit').closest('details') && $('cacheLimit').offsetWidth>0 && $('clearWebCache').offsetWidth>0 && $('limitTrack').hidden");
