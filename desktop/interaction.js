@@ -28,13 +28,13 @@ for(const button of document.querySelectorAll('[data-sort]')){
 }
 paintOrder();
 
-let tempSelection='',anchor=null,selectionContext='',pendingRange=null;
+let filteredSelection='',anchor=null,selectionContext='',pendingRange=null;
 function prepareSelection(){
   pendingRange=null;
   const criteria=[revision,scope,$('query').value,exact,searchScope()];
-  const temporary=tempMode()?JSON.stringify(criteria):'';
-  if(temporary!==tempSelection)resetSelection();
-  tempSelection=temporary;
+  const filtered=tempMode()||recordMode()?JSON.stringify(criteria):'';
+  if(filtered!==filteredSelection)resetSelection();
+  filteredSelection=filtered;
   const context=JSON.stringify([...criteria,sortState]);
   if(context!==selectionContext)anchor=null;
   selectionContext=context;
@@ -95,9 +95,9 @@ function recordView(typing=false){
   const view=document.body.dataset.page||'browse';
   let state={view};
   if(view==='browse'){
-    const selected=$('results').querySelector('button.selected');
+    const selected=[...$('results').querySelectorAll('button')].findIndex(el=>el.classList.contains('selected'));
     state={view,scope,query:$('query').value,exact,page,...sortState,
-      detail:selected?Array.from($('results').querySelectorAll('button')).indexOf(selected):-1};
+      detail:currentRows[selected]?keyOf(currentRows[selected]):null};
     if(tempMode())state.temp=tempCriteria();
     if(slice)Object.assign(state,{kind:slice.kind,peer:slice.peer,label:$('sliceLabel').textContent,pool:$('pool').value});
   }else if(view==='analysis')Object.assign(state,{subject:+$('subject').value,pool:$('pool').value});
@@ -125,8 +125,9 @@ function finishNavigation(){
   if(restoring){
     const {state,scroll}=restoring;
     if(state.view!=='browse'||restoring.waiting)return;
-    const button=$('results').querySelectorAll('button')[state.detail];
-    if(button)details(currentRows[state.detail],button);
+    // 忽略提示会改变行次，返回时按记录定位，避免打开相同位置上的另一条记录。
+    const index=state.detail?currentRows.findIndex(row=>keyOf(row)===state.detail):-1;
+    if(index>=0)details(currentRows[index],$('results').children[index].querySelector('button'));
     $('results').scrollTop=scroll;
     restoring=null;
     savePosition();

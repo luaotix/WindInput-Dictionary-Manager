@@ -63,7 +63,8 @@ public sealed partial class Catalog
     private Dictionary<string,string>? fullCodes;
     internal string TableCode(string word)
     {
-        var matches=Search("all",word,true,0,wordOnly:true).rows;
+        // 短语触发码不属于码表，不能用于出码或同码候选。
+        var matches=Search("words",word,true,0,wordOnly:true).rows;
         var found=matches.FirstOrDefault(e=>e.code.Length>0&&e.code.Length<=Domain.maxLength)?.code??"";
         var encoder=Value(Domain.Config,"encoder") as TomlTable;
         bool wubi=Scheme=="wubi86";
@@ -116,6 +117,6 @@ public sealed partial class Catalog
     public Page SameCode(string code)
     {
         if(!Domain.table || code.Length==0 || code.Length>128)return new Page();
-        return Search("all","",false,0,filter:r=>string.Equals(r.code,code,StringComparison.OrdinalIgnoreCase),sort:Domain.natural?"":"weight",descending:true);
+        return Search("words","",false,0,filter:r=>string.Equals(r.code,code,StringComparison.OrdinalIgnoreCase),sort:Domain.natural?"":"weight",descending:true);
     }
 }

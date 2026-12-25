@@ -7,11 +7,8 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.WinForms;
 using Wdm.Desktop;
 
-internal static class WdmInfo
+internal static partial class WdmInfo
 {
-    internal const string Name = "清风输入法词库管理器";
-    internal static readonly string Version = typeof(WdmInfo).Assembly.GetName().Version.ToString(3);
-    internal static readonly string[] Themes = { "nord", "nord-dark", "green" };
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
 
 #if !UI_TEST

@@ -20,7 +20,7 @@ function saveLibrary(change){
   const current=books[change.target];
   pendingLibrary={change,original:current?.identity};
   $('organizer').inert=true;
-  $('organizerError').textContent='正在保存…';
+  $('organizerError').textContent='正在保存……';
   post('save',{revision,change});
 }
 $('organizer').addEventListener('cancel',e=>{if(pendingLibrary)e.preventDefault()});
@@ -46,7 +46,14 @@ function finishLibraryAction(){
   $('organizer').close();
   if(['createBook','renameBook','deleteBook'].includes(change.action)){
     const next=books.find(b=>b.origin==='sub'&&b.name===change.name);
-    if(change.action!=='createBook')remapPosition(original,next?.identity);
+    if(change.action!=='createBook'){
+      remapPosition(original,next?.identity);
+      const key=tempSessionKey();
+      if(tempTargets.get(key)===original){
+        if(next)tempTargets.set(key,next.identity);
+        else tempTargets.delete(key);
+      }
+    }
     if(next)folds[category(next)]=true;
     scope=next?String(next.id):'all';
     if(change.action!=='renameBook')$('query').value='';
@@ -54,6 +61,9 @@ function finishLibraryAction(){
   if(change.action==='createLibrary'||change.action==='renameLibrary'||change.action==='deleteLibrary'){
     const next=books.find(b=>b.origin==='phraseLib'&&b.phraseSource.id===change.name);
     if(change.action!=='createLibrary')remapPosition(original,next?.identity);
+    if(change.action==='renameLibrary'&&next&&prefs.order.includes(original)){
+      prefs.order=prefs.order.filter(key=>key!==next.identity).map(key=>key===original?next.identity:key);
+    }
     scope=next?String(next.id):'phraseUsers';
     if(change.action!=='renameLibrary')$('query').value='';
     prefs.folds.phrase=folds.phrase=prefs.folds.phraseUsers=true;
@@ -117,7 +127,7 @@ function manageLibrary(b){
   if(!body)return;
   const caption=node('label',phrase?'短语库或分组':domain.label+'用户分库'),select=node('select',null,'wt-input');
   select.id=caption.htmlFor='librarySource';
-  const items=phrase?books.filter(x=>x.isPhrase):orderedBooks().filter(x=>x.origin==='sub');
+  const items=orderedBooks().filter(x=>phrase?x.isPhrase:x.origin==='sub');
   for(const item of items)select.add(new Option(phrase?(item.isSystem?'系统短语':'用户短语')+' · '+item.name:item.name,item.id));
   select.value=b.id;
   select.onchange=()=>manageLibrary(books[+select.value]);

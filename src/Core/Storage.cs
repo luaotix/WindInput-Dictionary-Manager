@@ -103,7 +103,7 @@ public sealed partial class Storage
             }
             var b=catalog.FindBook(f.path)??(backup.domain=="phrases"?catalog.RecoverablePhraseFile(f.path):null);
             if (b?.locked==true) throw new InvalidOperationException($"「{b.name}」已设为只读，请先在词库管理中解除保护。");
-            if (b==null || (!b.editable&&!b.canManageTemp) || b.pendingCreation || !seen.Add(b.PathName) || b.domain!=backup.domain) throw new InvalidOperationException("备份涉及的词库已移走或不可编辑。");
+            if (b==null || (!b.editable&&!b.canManageTemp&&!b.canManageRecords) || b.pendingCreation || !seen.Add(b.PathName) || b.domain!=backup.domain) throw new InvalidOperationException("备份涉及的词库已移走或不可编辑。");
             if((f.before=="-"||f.after=="-")&&b.origin is not ("phraseLib" or "phraseRegistry"))
                 throw new InvalidDataException("该备份不能改变文件的存在状态。");
             var current=Hash(b.Original);
@@ -113,6 +113,7 @@ public sealed partial class Storage
             if(bytes!=null && b.origin=="phraseLib" && Catalog.ReadPhraseRows(new Book(-1,b.name,"phrase",b.PathName,null),bytes,true)!=0)
                 throw new InvalidDataException("备份中的短语分库格式异常。");
             if(bytes!=null && b.canManageTemp)Catalog.ValidateTempBackup(b,bytes);
+            if(bytes!=null && b.canManageRecords)Catalog.ValidateRecords(b,bytes);
             if (Hash(bytes)!=f.before) throw new InvalidDataException("备份内容校验失败。");
             plan.Add(new Alteration(b,bytes));
         }
@@ -247,6 +248,8 @@ public sealed partial class Storage
         try
         {
             string description=c.action switch {
+                "addAdjustment"=>"新增候选调整","editAdjustment"=>"编辑候选调整",
+                "deleteRecords"=>"删除","clearRecords"=>"清空","editRecords"=>"编辑文件","importRecords"=>"导入",
                 "transferTemp"=>"转移临时词条","deleteTemp"=>"删除临时词条",
                 "add"=>"新增词条", "edit"=>"编辑词条", "weight"=>"修改权重", "move"=>"跨库移动",
                 "createBook"=>"新建用户分库", "renameBook"=>"重命名用户分库", "deleteBook"=>"删除用户分库", "bookSettings"=>"修改词库开关",
@@ -256,17 +259,26 @@ public sealed partial class Storage
             };
             bool manage=Catalog.Management(c.action);
             bool ordinary=c.action is "createBook" or "renameBook" or "deleteBook" or "bookSettings";
+            bool records=c.action is "addAdjustment" or "editAdjustment" or "deleteRecords" or "clearRecords" or "editRecords" or "importRecords";
             SubBackup? operation=null,previous=null;
-            if (c.action is not ("restore" or "useBuiltIn")&&!manage&&!ordinary) description+=" · "+(c.action=="add"?1:c.rows.Length)+" 条";
             if(catalog.PhraseFolder!="" && manage)Catalog.CheckPhraseFolder(catalog.PhraseFolder);
             List<Alteration> plan;
             if(c.action=="useBuiltIn")plan=new(){new(catalog.OverrideTarget(c.target),null)};
             else if(c.action=="restore")plan=Restore(catalog,c.backup,out previous);
             else if(ordinary)plan=catalog.ManageSub(c,out operation);
             else if(manage)plan=catalog.Manage(c);
-            else plan=Document.Plan(catalog,c);
-            if(c.action=="transferTemp")description+=" → "+catalog.Books[c.target].name;
+            else if(records){
+                plan=catalog.PlanRecords(c);
+                var table=plan.Single().Book;
+                if(c.action=="deleteRecords"&&table.group=="shadow")description="撤销";
+                if(c.action.EndsWith("Records"))description=table.name+" · "+description;
+                description+=" · "+c.Added+" 条";
+            }else plan=Document.Plan(catalog,c);
+            if (c.action is not ("restore" or "useBuiltIn")&&!manage&&!ordinary&&!records) description+=" · "+(c.action=="add"?c.Added:c.rows.Length)+" 条";
+            bool phraseMove=c.action=="move"&&catalog.Books[c.target].isPhrase;
+            if(c.action=="transferTemp"||phraseMove)description+=" → "+catalog.Books[c.target].name;
             foreach(var a in plan)if(a.Book.canManageTemp)Catalog.CheckTempFile(a.Book);
+            foreach(var a in plan)if(a.Book.canManageRecords)Catalog.CheckRecordFile(a.Book);
             if (plan.Count==0) throw new InvalidOperationException("内容没有变化，无需保存。");
             // 保存前在与设置相同的互斥锁内重新检查，防止其他窗口已开启保护。
             var policy=BookOptions.Parse(ReadBookOptions());
@@ -301,8 +313,13 @@ public sealed partial class Storage
                     CheckLocation(pending);
                     if(online){
                         // 清风开启首次编辑会话时会生成正式文件头，保留该文件头再生成修改计划。
-                        Catalog.AcceptEmptyMain(pending);
-                        plan=Document.Plan(catalog,c);
+                        if(records){
+                            Catalog.AcceptEmptyTable(pending);
+                            plan=catalog.PlanRecords(c);
+                        }else{
+                            Catalog.AcceptEmptyMain(pending);
+                            plan=Document.Plan(catalog,c);
+                        }
                     }else{
                         Directory.CreateDirectory(Path.GetDirectoryName(pending.PathName)!);
                         plan.Single(a=>a.Book==pending).Creating=true;
@@ -327,18 +344,22 @@ public sealed partial class Storage
                     systemFile.Pair!.Verify();
                 }
                 foreach(var a in plan)if(a.Book.canManageTemp)Catalog.CheckTempFile(a.Book);
+                foreach(var a in plan)if(a.Book.canManageRecords)Catalog.CheckRecordFile(a.Book);
                 Commit(plan);
                 saved=true;
             }
             catch(Exception ex) { error=ex; }
             finally { if (wind!=null) warning=wind.End(saved); }
             if (error!=null) throw new InvalidOperationException(error.Message+" "+warning,error);
-            if (warning!="") return "文件已保存。"+warning;
+            var summary=phraseMove?$"已移动 {c.rows.Length} 条短语到「{catalog.Books[c.target].name}」。":
+                c.action=="add"&&(c.Added>1||c.Skipped>0||c.supplementLine!=0)
+                ? $"新增 {c.Added} 条"+(c.Skipped>0?$"，跳过重复 {c.Skipped} 条":"")+"。" : "";
+            if (warning!="") return summary+"文件已保存。"+warning;
             if(systemFile!=null){
                 var result=plan[0].After==null?"已恢复使用内置词库，用户覆盖已备份。":"已还原用户覆盖。";
                 return result+(online?"清风已自动刷新。":"下次加载方案时生效。");
             }
-            return online ? "已保存，清风已自动刷新。" : "已保存到本地。未连接清风，下次加载词库时生效。";
+            return summary+(online ? "已保存，清风已自动刷新。" : "已保存到本地。未连接清风，下次加载词库时生效。");
         }
         finally { mutex.ReleaseMutex(); }
     }

@@ -60,10 +60,60 @@ const phraseBranches={phraseUsers:'用户短语',phraseSystems:'系统短语'};
 const isPhraseBranch=id=>Object.hasOwn(phraseBranches,id);
 const lastPhraseTarget=new Map();
 let phraseSchemas=[],activeSchema='';
-function canMovePhrases(rows){
-  if(!rows.length||rows.some(r=>r.phrase?.overrides||r.phrase?.category))return false;
-  const sources=new Set(rows.map(r=>r.book));
-  return books.some(b=>b.isPhrase&&b.editable&&!sources.has(b.id));
+// 全选时，前 100 条以外只传行号、覆盖、分类和编码检查标记。
+function fixedPhrase(row){
+  return row.phrase?.overrides?'系统覆盖':row.phrase?.category?'带分类':'';
+}
+function setupPhraseMove(rows){
+  const fields=$('fields'),apply=$('apply');
+  $('editTitle').textContent=rows.length>1?'批量移动短语':'移动短语';
+  describe(rows);
+  const movable=rows.filter(r=>!fixedPhrase(r));
+  const sources=new Set(movable.map(r=>r.book));
+  const targets=orderedBooks().filter(b=>b.isPhrase&&b.editable&&(sources.size>1||!sources.has(b.id)));
+  if(!movable.length||!targets.length){
+    apply.disabled=true;
+    $('failure').textContent=!movable.length?'所选短语均为系统覆盖记录或带有分类，只能保留在默认库。':
+      '没有其他可写的用户短语库。请先在「短语」中点击「新建分库」。';
+    $('abandon').focus();
+    return;
+  }
+  const preferred=lastPhraseTarget.get(roots.user)??prefs.phraseTarget;
+  const outside=targets.filter(b=>!sources.has(b.id));
+  const initial=outside.find(b=>String(b.id)===scope)??outside.find(b=>b.identity===preferred)??outside[0];
+  const options=targets.map(b=>[b.id,b.name+(b.enabled===false?'（停用）':'')]);
+  if(!initial)options.unshift(['','请选择目标库']);
+  const target=field('destination','移入用户短语库',initial?.id??'',options);
+  if(!initial)target.options[0].disabled=true;
+  const summary=node('p'),list=node('div',null,'sample');
+  summary.setAttribute('aria-live','polite');
+  const overrides=rows.filter(r=>r.phrase?.overrides).length;
+  const classified=rows.length-movable.length-overrides;
+  const kept=[];
+  if(overrides)kept.push(number(overrides)+' 条系统覆盖记录');
+  if(classified)kept.push(number(classified)+' 条带分类的短语');
+  const retained=kept.length?kept.join('、')+'留在默认库。':'';
+  const checks=node('div');
+  fields.append(summary,checks,node('p','保留内容、权重、顺序和单条启停状态，适用方案随目标库变化。遇到同词同码时整批取消。'),list,
+    node('p','保存前自动备份涉及的短语库。'));
+  target.onchange=()=>{
+    $('failure').textContent='';
+    const id=target.value===''?null:Number(target.value);
+    const moving=movable.filter(r=>r.book!==id);
+    const already=moving.length<movable.length?number(movable.length-moving.length)+' 条已在目标库。':'';
+    const scopeNote=id!==null&&books[id].phraseSource.offSchemas.length?'目标库'+phraseScopeSummary(books[id])+'。':'';
+    summary.textContent=(id===null?'请选择要归入的短语库。':'将移动 '+number(moving.length)+' 条。')+retained+already+scopeNote;
+    checks.replaceChildren();
+    prepareMove(moving,checks,'move',id,id===null||!moving.length?'保存移动':'移动 '+number(moving.length)+' 条');
+    list.replaceChildren();
+    for(const r of rows.slice(0,100)){
+      const reason=fixedPhrase(r)||(r.book===id?'已在目标库':'');
+      if(reason||!r.inspection)list.append(sampleLine(r,reason?'留在原库（'+reason+'） · ':'',' · '+books[r.book].name));
+    }
+    if(rows.length>100)list.append(node('p','仅预览所选的前 100 条'));
+  };
+  target.onchange();
+  target.focus();
 }
 function phraseTree(list,subset,item){
   list.className='phraseTree';
@@ -84,7 +134,7 @@ function phraseTree(list,subset,item){
     for(const b of sources){
       const note=b.enabled===false?'停用':b.isSystem&&b.count&&!b.phraseSource.windows?'其他平台':'';
       const el=item(String(b.id),b.name,b.count,folderDot('phrase',b.enabled===false));
-      el.title=[bookCaption(b),note,phraseScopeSummary(b),'右键管理'].filter(Boolean).join(' · ');
+      el.title=[bookCaption(b),note,phraseScopeSummary(b),sources.length>1?'拖动调整顺序':'','右键管理'].filter(Boolean).join(' · ');
       if(note)el.querySelector('span').after(node('em',note));
       bindBook(el,b,el);
       children.append(el);
@@ -96,8 +146,9 @@ function phraseScopeSummary(book){
   const off=book.phraseSource?.offSchemas||[];
   return off.length?'未启用的方案 · '+off.map(id=>phraseSchemas.find(s=>s.id===id)?.name||id).join('、'):'未限制方案';
 }
-function phraseStatus(info){
+function phraseStatus(info,inspection){
   const cell=node('span');
+  if(inspection)cell.append(node('small',inspection.error?'编码异常':'可疑字符',inspection.error?'codeError':'codeWarning'));
   if(info.issue)cell.append(node('small',info.issue,'different'));
   if(info.overrides)cell.append(node('small','覆盖','systemBadge'));
   if(info.overrideEnabled!=null)cell.append(node('small','已覆盖','systemBadge'));

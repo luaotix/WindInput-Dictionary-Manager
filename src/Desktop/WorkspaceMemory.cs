@@ -14,7 +14,6 @@ public sealed partial class DictionaryWorkspace
     {
         public string mode {get;set;}="last";
         public bool sort {get;set;}=true;
-        public bool filters {get;set;}
         public string domain {get;set;}="";
         public string root {get;set;}="";
         public string scope {get;set;}="all";
@@ -33,20 +32,18 @@ public sealed partial class DictionaryWorkspace
     {
         public string sort {get;set;}="";
         public bool descending {get;set;}
-        public string query {get;set;}="";
-        public bool exact {get;set;}
-        public int? maxUses {get;set;}
-        public int? minIdle {get;set;}
+        // 旧版条件只在读取时判断位置是否失效，不再序列化搜索词及筛选值。
+        private bool filtered;
+        public string? query {set=>filtered|=!string.IsNullOrEmpty(value);}
+        public int? maxUses {set=>filtered|=value.HasValue;}
+        public int? minIdle {set=>filtered|=value.HasValue;}
         public int page {get;set;}
         public int scroll {get;set;}
         public int left {get;set;}
         public Marker? marker {get;set;}
         public void Trim(StartupOptions options)
         {
-            if(!options.filters){
-                if(query!=""||maxUses.HasValue||minIdle.HasValue)Reset();
-                query="";exact=false;maxUses=minIdle=null;
-            }
+            if(filtered)Reset();
             if(!options.sort){
                 if(sort!="")Reset();
                 sort="";descending=false;
@@ -62,16 +59,13 @@ public sealed partial class DictionaryWorkspace
         public string scope {get;set;}="all";
         public string subject {get;set;}="";
         public string pool {get;set;}="normal";
-        public string peer {get;set;}="";
-        public string kind {get;set;}="";
-        public string label {get;set;}="";
         public int top {get;set;}
         public int sidebar {get;set;}
         public Dictionary<string,Position> positions {get;set;}=new();
         public void Trim(StartupOptions options)
         {
             foreach(var p in positions.Values)p?.Trim(options);
-            if(!options.filters){kind=peer=label="";positions.Remove("@comparison");}
+            positions.Remove("@comparison");
         }
     }
 
@@ -181,7 +175,7 @@ public sealed partial class DictionaryWorkspace
                     var codec=new JavaScriptSerializer{MaxJsonLength=16*1024*1024};
                     var views=DecodeViews(original??"{}",codec,out var damaged);
                     change(views);
-                    // 另一窗口刚关闭记忆时，不能再把旧搜索词写回来。无法确认时也不保留搜索词。
+                    // 尊重其他窗口刚保存的排序偏好，同时清掉旧版的筛选位置。
                     var options=new StartupOptions();
                     try{
                         var global=codec.Deserialize<Dictionary<string,object>>(ReadOptions(appearance));
@@ -216,7 +210,6 @@ public sealed partial class DictionaryWorkspace
                 var v=item.Value;
                 if(v.scope==original.identity)v.scope=replacement??"all";
                 if(v.subject==original.identity)v.subject=replacement??"";
-                if(v.peer==original.identity)v.peer=replacement??"";
                 if(v.positions.TryGetValue(original.identity,out var pos)){
                     v.positions.Remove(original.identity);
                     if(replacement!=null)v.positions[replacement]=pos;

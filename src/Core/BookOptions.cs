@@ -22,7 +22,7 @@ internal sealed class BookOptions
 
 public sealed partial class Catalog
 {
-    public Book? FindBook(string path)=>Books.FirstOrDefault(b=>string.Equals(b.PathName,path,StringComparison.OrdinalIgnoreCase));
+    public Book? FindBook(string path)=>Books.Concat(Tables).FirstOrDefault(b=>string.Equals(b.PathName,path,StringComparison.OrdinalIgnoreCase));
 
     public void Configure(string text)
     {

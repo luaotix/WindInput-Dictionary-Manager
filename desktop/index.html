@@ -7,7 +7,7 @@
 </head>
 <body>
 <aside id="sidebar">
-  <div class="brand"><img width="36" height="36" alt="" src="data:image/png;base64,BRAND_DATA"><strong>WDM</strong><button id="settings" hidden data-icon="gear" aria-label="设置" aria-expanded="false"></button></div>
+  <div class="brand"><img width="36" height="36" alt="" src="data:image/png;base64,BRAND_DATA"><strong>WDM</strong><strong class="workspaceTitle">词库方案</strong><button id="settings" hidden data-icon="gear" aria-label="设置" aria-expanded="false"></button></div>
   <div class="domainSwitch"><nav id="domainTabs" class="domainStrip" aria-label="切换词库方案"></nav>
     <div id="domainMeasure" class="domainStrip" inert aria-hidden="true"></div>
     <div id="domainMenu" hidden aria-label="其他已开启的词库方案"></div>
@@ -15,8 +15,7 @@
   <nav id="groups" aria-label="词库分类"></nav>
   <button id="manage" data-icon="system">词库管理</button>
   <button id="compare" data-icon="compare">词库对比</button>
-  <div class="folderNav"><span>词库分类</span><button id="sideCreate" aria-label="新建分类" title="新建分类">＋</button></div>
-  <div id="books" class="autoScroll"></div>
+  <nav id="books" class="autoScroll" aria-label="词库与短语"></nav>
   <div class="bottom"><button id="history" data-icon="temp">保存记录</button></div>
   <div id="sidebarGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="左侧栏宽度" aria-controls="sidebar" title="拖动调整侧栏宽度，双击恢复默认"></div>
 </aside>
@@ -32,21 +31,32 @@
   <section id="lookup" hidden>
     <div class="line"><strong id="coverage"></strong><button id="seeWord">查看全部收录</button></div>
     <div id="quick" hidden>
-      <label><span id="codeLabel">全拼编码</span><input id="quickCode" class="wt-input" placeholder="正在生成编码…" spellcheck="false" autocomplete="off"></label>
+      <label><span id="codeLabel">全拼编码</span><input id="quickCode" class="wt-input" placeholder="正在生成编码……" spellcheck="false" autocomplete="off"></label>
       <label>权重<input id="quickWeight" class="wt-input" placeholder="可留空"></label>
       <label>加入词库<select class="wt-input" id="quickBook"></select></label>
       <button id="quickSave" class="wt-btn primary">添加并保存</button>
-      <div id="quickVariants" class="variants"></div>
+      <div id="quickExtras" class="extraCodes autoScroll" hidden></div>
+      <div class="quickCodes">
+        <div id="quickVariants" class="variants"></div>
+        <button id="quickMore" class="link" type="button" title="添加编码（在编码框中按 Enter）">＋ 添加编码</button>
+        <button id="quickRegen" class="link" type="button" title="只重新生成第一个编码" hidden>重新出码</button>
+        <span id="quickSummary" class="codeSummary" role="status"></span>
+        <button id="quickCancel" type="button" hidden>取消</button>
+      </div>
+      <div id="quickFailure" class="wt-notice" role="alert"></div>
     </div>
   </section>
   <div id="slice" hidden><button id="returnCompare" data-icon="left">返回对比</button><strong id="sliceLabel"></strong><button id="leaveSlice">退出筛选</button></div>
-  <div class="heading"><h1 id="title">全部词库</h1><span id="count" aria-live="polite">正在读取词库…</span>
-    <button id="clearRestored" class="wt-btn quiet link" hidden>清除已恢复的条件</button>
+  <div class="heading"><h1 id="title">全部词库</h1><span id="count" aria-live="polite">正在读取词库……</span>
     <button id="overrideDetails" class="wt-btn quiet link" hidden>覆盖详情</button>
     <button id="compareCurrent" data-key-label="对比此库" data-icon="compare" hidden>对比此库</button>
     <div id="libraryTools" hidden>
       <button id="newLibrary" class="wt-btn quiet link">＋ 新建分库</button>
       <button id="manageLibraries" class="wt-btn quiet link" data-icon="gear">短语管理</button>
+    </div>
+    <div id="recordTools" hidden>
+      <button id="editRecords">编辑文件</button><button id="importRecords">导入</button><button id="exportRecords">导出</button>
+      <button id="clearRecords" class="danger">清空</button>
     </div>
     <button id="everywhere" data-icon="layers" hidden>搜索全部词库</button>
   </div>
@@ -61,6 +71,11 @@
   </div>
   <div class="work">
     <section id="tablebox">
+      <div id="codeNotice" hidden>
+        <div id="codeReason" role="status"></div>
+        <button id="repairCode" class="wt-btn control">修复</button>
+        <button id="ignoreCode" class="link" title="永久忽略这条提示，编码改变后重新检查">忽略</button>
+      </div>
       <div id="columnHeader">
         <div class="columns labels">
           <input type="checkbox" id="allRows" aria-label="选择本页可编辑词条" title="选择本页可编辑词条">
@@ -71,6 +86,8 @@
           <span data-col="uses" hidden><button data-sort="uses">次数</button></span>
           <span data-col="lastUsed" hidden><button data-sort="lastUsed">最近使用</button></span>
           <span data-col="idle" hidden><button data-sort="idle">闲置天数</button></span>
+          <span data-col="action" hidden><button data-sort="action">调整方式</button></span>
+          <span data-col="position" hidden><button data-sort="position">位置</button></span>
           <span data-col="status" hidden><button data-sort="status">状态</button></span>
         </div>
       </div>
@@ -81,7 +98,9 @@
       <div id="wordHeading"><h2 id="word" class="autoScroll"></h2><button data-icon="close" id="dismiss" aria-label="关闭详情"></button></div>
       <p id="origin"></p>
       <div class="facts"><div>编码<strong id="spelling"></strong></div><div id="weightFact">权重<strong id="weight"></strong></div><div id="tempCount" hidden>次数<strong id="useCount"></strong></div></div>
+      <div id="codeDetails" hidden></div>
       <div id="tempInfo" hidden></div>
+      <p id="adjustmentInfo" hidden></p>
       <p id="phraseInfo" hidden></p>
       <div id="single"></div>
       <section id="codePeers" hidden></section>
@@ -147,16 +166,15 @@
     <h2>启动与恢复</h2>
     <div id="startOptions">
       <div class="settingRow"><label for="startMode">启动时打开</label>
-        <select class="wt-input" id="startMode"><option value="last">恢复上次位置</option><option value="all">全部词库</option><option value="fixed">指定位置…</option></select>
+        <select class="wt-input" id="startMode"><option value="last">恢复上次位置</option><option value="all">全部词库</option><option value="fixed">指定位置……</option></select>
       </div>
       <div class="settingRow" id="fixedLocation" hidden>
         <label for="startDomain">词库方案</label><select class="wt-input" id="startDomain"></select>
         <label for="startScope">打开位置</label><select class="wt-input" id="startScope"></select>
       </div>
       <label><input type="checkbox" id="keepSort">记住各词库的排序方式</label>
-      <label><input type="checkbox" id="keepFilters">恢复上次搜索和筛选条件</label>
     </div>
-    <p>开启后，搜索词和筛选条件保存在本机。关闭并保存后清除这些记录。勾选项和操作窗口不会恢复。</p>
+    <p>重新打开时，搜索框为空，筛选条件和勾选项会重置。</p>
     <h2>新增词条</h2>
     <div class="settingRow"><label for="defaultWeight">默认权重</label><input type="number" id="defaultWeight" class="wt-input" required aria-label="默认权重" min="-2147483648" max="2147483647" step="1">
       <button id="resetWeight" class="wt-btn quiet link">恢复 1000</button></div>
@@ -167,8 +185,8 @@
     </div>
     <h2>词库位置</h2>
     <div class="paths">
-      <label for="install">清风安装目录</label><input id="install" class="wt-input" type="text" spellcheck="false" autocomplete="off"><button id="pickInstall" class="wt-btn control">浏览…</button>
-      <label for="user">用户数据目录</label><input id="user" class="wt-input" type="text" spellcheck="false" autocomplete="off"><button id="pickUser" class="wt-btn control">浏览…</button>
+      <label for="install">清风安装目录</label><input id="install" class="wt-input" type="text" spellcheck="false" autocomplete="off"><button id="pickInstall" class="wt-btn control">浏览……</button>
+      <label for="user">用户数据目录</label><input id="user" class="wt-input" type="text" spellcheck="false" autocomplete="off"><button id="pickUser" class="wt-btn control">浏览……</button>
     </div>
     <p>安装目录包含 data\schemas，用户目录包含 data。目录需单独应用。切换后重新读取词库，不移动文件。分类和保存记录按用户目录、词库方案分别保存。</p>
     <div class="settingRow"><button class="wt-btn control" id="applyPaths" disabled>应用并重新加载</button><button class="wt-btn control" id="resetPaths">恢复默认路径</button><span id="pathNote" role="status"></span></div>
@@ -225,13 +243,13 @@
       <input id="profileDir" class="wt-input" aria-label="个人数据目录" readonly>
       <div class="settingRow">
         <button class="wt-btn control" data-local-folder="profile">打开文件夹</button>
-        <button class="wt-btn control" id="changeProfile">迁移到空目录…</button>
-        <button class="wt-btn control" id="useProfile">使用已有目录…</button>
+        <button class="wt-btn control" id="changeProfile">迁移到空目录……</button>
+        <button class="wt-btn control" id="useProfile">使用已有目录……</button>
       </div>
     </div>
     <p id="usageBreakdown"></p>
     <div id="locationEdit" hidden>
-      <div class="line"><input id="locationInput" type="text" class="wt-input" autocomplete="off" aria-label="新的个人数据目录" placeholder="选择独立的空文件夹" spellcheck="false"><button class="wt-btn control" id="pickLocation">浏览…</button></div>
+      <div class="line"><input id="locationInput" type="text" class="wt-input" autocomplete="off" aria-label="新的个人数据目录" placeholder="选择独立的空文件夹" spellcheck="false"><button class="wt-btn control" id="pickLocation">浏览……</button></div>
       <p id="locationHelp"></p>
       <p id="locationReview" role="status" hidden></p>
       <div class="settingRow"><button id="scheduleLocation" class="wt-btn control">确认迁移</button><button id="dismissLocation" class="wt-btn quiet link">取消</button></div>
@@ -252,7 +270,7 @@
     <p id="retentionHelp"></p>
     <label id="trimConsent" hidden><input type="checkbox" id="trimConfirm"><span></span></label>
     <div class="settingRow">
-      <button id="manageData" class="wt-btn control">清理备份…</button>
+      <button id="manageData" class="wt-btn control">清理备份……</button>
       <button id="storageFolder" class="wt-btn quiet link" data-local-folder="backups">打开备份目录</button>
     </div>
     <div class="storageRow divided">
@@ -379,9 +397,9 @@
   <p>请升级清风输入法后重新检测，或选择已安装的新版目录。</p>
   <p id="versionDraft" hidden>重新检测成功或关闭窗口后，设置页未保存的修改和未应用的目录将被放弃。</p>
   <label for="versionInstall">清风安装目录</label>
-  <div class="line"><input id="versionInstall" class="wt-input" type="text" spellcheck="false"><button id="versionPick" class="wt-btn control">浏览…</button></div>
+  <div class="line"><input id="versionInstall" class="wt-input" type="text" spellcheck="false"><button id="versionPick" class="wt-btn control">浏览……</button></div>
   <label for="versionUser">用户数据目录</label>
-  <div class="line"><input id="versionUser" class="wt-input" type="text" spellcheck="false"><button id="versionUserPick" class="wt-btn control">浏览…</button></div>
+  <div class="line"><input id="versionUser" class="wt-input" type="text" spellcheck="false"><button id="versionUserPick" class="wt-btn control">浏览……</button></div>
   <div class="organizerButtons"><button id="versionRetry" class="wt-btn primary">重新检测</button></div>
 </dialog>
 <dialog id="dataDialog" aria-labelledby="dataTitle">

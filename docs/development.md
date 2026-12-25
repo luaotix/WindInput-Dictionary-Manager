@@ -46,6 +46,14 @@ if ((Get-Content "$out/result.txt" -Raw -ErrorAction Stop).Trim() -ne 'PASS') {
 
 ## 窗口与工作区
 
+[工作区项目](../src/Workspace/Wdm.Workspace.csproj) 编译同一份桌面源码，排除独立窗口、窗口布局及进程入口，界面资源嵌入组件。日常运行 `./build.ps1` 会同时更新 `src/Workspace/bin/Release/net48/`，独立版发行包保持原有清单。WTM 的固定预览入口预加载时从此处读入两个程序集，再次进入时检查本工程的 `desktop/`，界面资源有变动才重建工作区。修改 C# 后请重启正在使用该组件的 WTM 预览版。
+
+正式版 WTM 构建时使用 Stable 配置，工作区和核心库均开启优化，关闭调试符号。WTM 在还原和构建时传入 `WtmWebView2Root`，工作区直接使用宿主校验的 WebView2 SDK。单独构建 WDM 时仍通过 NuGet 还原。正式版宿主传入空的第三个参数以使用组件内置的界面资源。
+
+宿主传入的个人目录独立于本机 WDM 数据目录，初始化前调用 `ProfileFormat.Prepare`。默认情况下，已保存的词库路径优先于 `DefaultInstallation` 和 `DefaultUserDirectory`。WTM 在初始化前设置 `UseHostPaths = true` 并指定这两个目录，工作区只使用宿主路径，忽略 `wdm.paths` 和 `roots.txt`，重新检测不会改写路径文件。
+
+开启词库管理后，WTM 在主界面就绪时预加载隐藏的工作区。组件使用「词库方案」旁的齿轮，主窗口的标题栏与左侧导航始终由 WTM 管理。切换菜单前调用 `CanHideAsync` 检查编辑状态，允许后隐藏控件并保留实例。修改共用短语后用 `NotifyPhrasesChanged` 通知工作区刷新，关闭窗口前使用 `CanCloseAsync` 处理未保存的内容。
+
 [DictionaryView](../src/Desktop/DictionaryView.cs) 按顺序读取页面资源并组装 HTML。新增脚本或样式时，同步检查资源顺序、[桌面项目](../src/Desktop/Wdm.Desktop.csproj)的复制范围和 Git 文件清单。页面通过 `{op,args,id?}` 发送请求，带编号的请求接收 `{id,data}` 或 `{id,error}`。
 
 独立窗口挂载 `Wdm.Desktop.DictionaryWorkspace.View`。其他 WinForms 宿主可按以下方式复用工作区。
@@ -65,7 +73,7 @@ if ((Get-Content "$out/result.txt" -Raw -ErrorAction Stop).Trim() -ne 'PASS') {
 ./build.ps1 -Stable
 ```
 
-正式包为 `WDM-<版本>-windows-x64.zip`，入口为 `清风输入法词库管理器.exe`。使用 `-Package` 代替 `-Stable` 可单独生成带 Preview 标识的预览包。两种打包方式都可以加上 `-Test` 运行核心回归。验证正式版界面时，在窗口测试构建命令中追加 `-p:WdmStable=true`。
+正式包为 `WDM-<版本>-windows-x64.zip`，入口为 `清风输入法词库管理器.exe`。使用 `-Package` 代替 `-Stable` 可单独生成预览包 `WDM-<版本>-Preview.zip`，入口为 `清风输入法词库管理器 Preview.exe`。发布预览包时在说明中注明包名和入口，选择 Pre-release，取消 Latest。两种打包方式都可以加上 `-Test` 运行核心回归。验证正式版界面时，在窗口测试构建命令中追加 `-p:WdmStable=true`。
 
 仅取脚本输出的 ZIP 作为便携包。核对包内程序、`desktop/`、运行依赖、`LICENSE` 和 `LICENSES/` 完整，排除 `wdm.paths`、`data-location.json`、`Data/` 和测试输出。依赖或界面入口调整时同步检查 [build.ps1](../build.ps1) 的清单。验证覆盖升级时使用旧版程序与合成数据，分别检查默认和自定义目录，重启两次确认配置副本只生成一次。
 

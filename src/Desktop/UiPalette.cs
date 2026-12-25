@@ -38,8 +38,7 @@ internal sealed class UiPalette
 
     internal static Dictionary<string,UiPalette> Read(string directory)
     {
-        var path = Path.Combine(directory, FileName);
-        var data = new JavaScriptSerializer().Deserialize<Dictionary<string,Dictionary<string,string>>>(File.ReadAllText(path, Encoding.UTF8));
+        var data = new JavaScriptSerializer().Deserialize<Dictionary<string,Dictionary<string,string>>>(DictionaryView.Read(directory,FileName));
         if (data == null) throw new InvalidDataException("界面配色表为空。");
         var result = new Dictionary<string,UiPalette>();
         foreach (var id in WdmInfo.Themes)

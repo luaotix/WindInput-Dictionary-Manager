@@ -17,7 +17,7 @@ public sealed partial class Catalog
         }
     }
     public Entry? Locate(string identity,int line,string mark,CancellationToken token){
-        var book=Books.FirstOrDefault(b=>b.identity==identity);
+        var book=Books.Concat(Tables).FirstOrDefault(b=>b.identity==identity);
         if(book==null)return null;
         var entries=book.Entries;
         var direct=entries.FirstOrDefault(e=>e.line==line);

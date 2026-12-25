@@ -12,6 +12,9 @@ public sealed partial class DictionaryWorkspace
     internal string RootsFile=>Path.Combine(profile,"roots.txt");
     internal string InterfaceFile=>Path.Combine(profile,"appearance.json");
     private string defaultInstall="", defaultUser="";
+    public string? DefaultInstallation {get;set;}
+    public string? DefaultUserDirectory {get;set;}
+    public bool UseHostPaths {get;set;}
     private string? currentRoots;
     private static string ReadOptions(string file)=>PreferenceFile.Read(file)??"{}";
     internal static void WritePreference(string file,string text)=>PreferenceFile.Write(file,text);
@@ -19,6 +22,23 @@ public sealed partial class DictionaryWorkspace
     private void StartPaths()
     {
         Directory.CreateDirectory(profile);
+        if(UseHostPaths){
+            // 宿主统一管理路径，不读取、覆盖或删除旧版本留在个人目录里的路径。
+            install=defaultInstall=RootOr(DefaultInstallation,"");
+            user=defaultUser=RootOr(DefaultUserDirectory,"");
+            if(install==""||user=="")throw new InvalidDataException("请在主窗口的常规设置中核对清风路径。");
+        }else ReadStandalonePaths();
+        startupVersion=InstalledVersion(install);
+        if(WindVersion.Supports(startupVersion)){LoadDomains();ApplyStartup();}
+        storage=new Storage(user,profile,domains.StoreId);
+#if UI_TEST
+        if(!File.Exists(storage.SettingsFile))File.WriteAllText(storage.SettingsFile,json.Serialize(new {categories=new System.Collections.Generic.Dictionary<string,string>{
+            {"sub/文学补充.dict.yaml","imported"},{"sub/旧稿.dict.yaml","personal"}}}));
+#endif
+    }
+
+    private void ReadStandalonePaths()
+    {
 #if UI_TEST
         defaultInstall=defaultUser=MakeFixture();
 #else
@@ -34,20 +54,13 @@ public sealed partial class DictionaryWorkspace
         }
 #endif
         var roots=File.Exists(file)?File.ReadAllLines(file):Array.Empty<string>();
-        defaultInstall=RootOr(roots.ElementAtOrDefault(0),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"WindInput"));
-        defaultUser=RootOr(roots.ElementAtOrDefault(1),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"WindInput"));
+        defaultInstall=RootOr(roots.ElementAtOrDefault(0),DefaultInstallation??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"WindInput"));
+        defaultUser=RootOr(roots.ElementAtOrDefault(1),DefaultUserDirectory??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"WindInput"));
 #endif
         currentRoots=PreferenceFile.Read(RootsFile);
         var saved=(currentRoots??"").Split(new[]{"\r\n","\n","\r"},StringSplitOptions.None);
         install=RootOr(saved.ElementAtOrDefault(0),defaultInstall);
         user=RootOr(saved.ElementAtOrDefault(1),defaultUser);
-        startupVersion=InstalledVersion(install);
-        if(WindVersion.Supports(startupVersion)){LoadDomains();ApplyStartup();}
-        storage=new Storage(user,profile,domains.StoreId);
-#if UI_TEST
-        if(!File.Exists(storage.SettingsFile))File.WriteAllText(storage.SettingsFile,json.Serialize(new {categories=new System.Collections.Generic.Dictionary<string,string>{
-            {"sub/文学补充.dict.yaml","imported"},{"sub/旧稿.dict.yaml","personal"}}}));
-#endif
     }
 #if UI_TEST
     internal string TestVersion=WindVersion.Minimum;
@@ -110,6 +123,7 @@ public sealed partial class DictionaryWorkspace
     }
     private async Task BrowsePath(Request request)
     {
+        if(UseHostPaths){PostJson(new {pathError="请在主窗口的常规设置中修改清风路径。"});return;}
         try{
             string description=request.scope=="install"?"选择清风安装目录（包含 data\\schemas）":"选择清风用户数据目录（包含 data）";
             var path=await PickFolder(description,RootOr(request.query,""),false);
@@ -120,6 +134,10 @@ public sealed partial class DictionaryWorkspace
     private async Task ChangeRoots(Request request)
     {
         if(loading||saving){PostJson(new {pathError="正在读写词库，请稍后再试。"});return;}
+        if(UseHostPaths&&(!blocked||request.install!=install||request.user!=user)){
+            PostJson(new {pathError="请在主窗口的常规设置中修改清风路径。"});
+            return;
+        }
         loading=true;
         try
         {
@@ -143,14 +161,16 @@ public sealed partial class DictionaryWorkspace
             var protect=await ShouldPreserveBackups(store);
             await memoryWrites;
             if(closing)return;
-            var nextRoots=nextInstall==defaultInstall&&nextUser==defaultUser?null:nextInstall+Environment.NewLine+nextUser;
-            PreferenceFile.Update(RootsFile,currentRoots,nextRoots);
-            currentRoots=nextRoots;
+            if(!UseHostPaths){
+                var nextRoots=nextInstall==defaultInstall&&nextUser==defaultUser?null:nextInstall+Environment.NewLine+nextUser;
+                PreferenceFile.Update(RootsFile,currentRoots,nextRoots);
+                currentRoots=nextRoots;
+            }
             currentDomains=text;
             search?.Cancel(); detail?.Cancel(); analysis?.Cancel(); relations=null;
             blocked=false;
             install=nextInstall; user=nextUser; storage=store; domains=state; preserveExisting=protect;
-            Publish(next,"已切换词库位置。",true,options);
+            Publish(next,UseHostPaths?"已重新载入词库。":"已切换词库位置。",true,options);
         }
         catch(Exception ex){ PostJson(new {pathError=ex.GetBaseException().Message}); }
         finally { loading=false; }

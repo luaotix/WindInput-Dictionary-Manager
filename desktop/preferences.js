@@ -88,7 +88,7 @@ $('applyPaths').onclick=()=>{
   changingPaths=true;
   $('preferences').inert=document.querySelector('aside').inert=true;
   $('pathNote').dataset.state='';
-  $('pathNote').textContent='正在读取词库…';
+  $('pathNote').textContent='正在读取词库……';
   saveWorkspace();
   post('paths',{install:$('install').value,user:$('user').value});
 };

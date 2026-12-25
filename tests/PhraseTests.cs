@@ -39,8 +39,60 @@ static partial class Tests
         store.Save(data,new Change{action="restore",backup=store.History().First().id});
         data=VerifyLinks(Row("note","邻行修改"));
         store.Save(data,new Change{action="restore",backup=edit});
+        data=VerifyLinks(Row("note","邻行"));
+        var links=Pick(data,book,"testplan").Concat(Pick(data,book,"testcmd")).ToArray();
+        store.Save(data,new Change{action="move",target=other.id,rows=links});
+        var moved=Load().Books[other.id].Entries;
+        Check(moved.Select(r=>r.word).SequenceEqual(new[]{plan,command})&&
+            moved.All(r=>r.phrase is {enabled:true,position:3}&&r.weight=="1000"),"跨库批量移动保留两条命令原文和属性");
+        store.Save(Load(),new Change{action="restore",backup=store.History().First().id});
         VerifyLinks(Row("note","邻行"));
         Console.WriteLine("Linked phrase text and bytes survive adjacent edit, move and restore.");
+    }
+
+    static void BatchPhraseMove(string root)
+    {
+        const string main="data/phrases.dict.yaml",first="data/phrases/甲.phrases.dict.yaml",target="data/phrases/乙.phrases.dict.yaml";
+        const string original=Catalog.DefaultHeader+"a\t甲行\\n换行\t30\t8\t0\t\t0\nb\t分类\t200\t0\t1\ttag\t0\n";
+        const string source=Catalog.LibraryHeader+"c\t保留\\t制表符\t0\t2\t1\n";
+        const string before=Catalog.LibraryHeader+"# 不改动此行\n";
+        Save(root,main,original);
+        Save(root,first,source);
+        Save(root,target,before);
+        var store=new Storage(root,root);
+        Catalog Load()=>Catalog.Load(root,root);
+        string Read(string name)=>File.ReadAllText(Path.Combine(root,name));
+        var data=Load();
+        var m=data.Books.Single(b=>b.origin=="userPhrase");
+        var a=data.Books.Single(b=>b.name=="甲");
+        var b=data.Books.Single(b=>b.name=="乙");
+        var move=new Change{action="move",target=b.id,rows=Pick(data,m,"a").Concat(Pick(data,a,"c")).ToArray()};
+        var conflict=before+"C\t保留\\t制表符\t90\t3\t1\n";
+        Save(root,target,conflict);
+        ExpectFailure<IOException>(()=>store.Save(data,move),"已被其他程序改动");
+        ExpectFailure<InvalidOperationException>(()=>store.Save(Load(),move),"同词同码");
+        Check(Read(main)==original&&Read(first)==source&&Read(target)==conflict&&!store.History().Any(),"第二条冲突时不移动第一条");
+        Save(root,target,before);
+        Save(root,first,source+"A\t甲行\\n换行\t1\t0\t1\n");
+        var duplicate=Load();
+        ExpectFailure<InvalidOperationException>(()=>store.Save(duplicate,new Change{action="move",target=b.id,
+            rows=move.rows.Concat(Pick(duplicate,a,"A")).ToArray()}),"同词同码");
+        Save(root,first,source);
+        var readOnly=Load();
+        readOnly.Books[a.id].editable=false;
+        ExpectFailure<InvalidOperationException>(()=>store.Save(readOnly,move),"可编辑");
+        Check(Read(main)==original&&Read(first)==source&&Read(target)==before&&!store.History().Any(),"受保护来源与批内冲突整批停止");
+        using(File.Open(Path.Combine(root,first),FileMode.Open,FileAccess.Read,FileShare.Read))
+            ExpectSharingViolation(()=>store.Save(data,move));
+        Check(Read(main)==original&&Read(first)==source&&Read(target)==before,"最后一个来源被占用时回退目标和其他来源");
+        var status=store.Save(data,move);
+        var backup=store.History().First();
+        Check(status.Contains("已移动 2 条短语到「乙」")&&backup.files.Count==3&&backup.title.Contains("2 条 → 乙")&&
+            Read(main)==Catalog.DefaultHeader+"b\t分类\t200\t0\t1\ttag\t0\n"&&Read(first)==Catalog.LibraryHeader&&
+            Read(target)==before+"a\t甲行\\n换行\t30\t8\t0\nc\t保留\\t制表符\t0\t2\t1\n","跨三个短语库保留内容、顺序和启停");
+        store.Save(Load(),new Change{action="restore",backup=backup.id});
+        Check(Read(main)==original&&Read(first)==source&&Read(target)==before,"一次撤销还原三个短语库");
+        Console.WriteLine("Batch phrase moves, conflicts, read-only, rollback and restore passed.");
     }
 
     static RowId[] Pick(Catalog c,Book source,string code)=>c.Search(source.id.ToString(),code,true,0).rows
@@ -59,6 +111,10 @@ static partial class Tests
             "insert"=>new Change{action="add",target=library!.id,word="测试\n多行\t内容\\",code="wdmnew",weight="5200",position=3},
             "toMain"=>new Change{action="move",target=main.id,rows=Pick(c,library!,"wdmnew")},
             "toLib"=>new Change{action="move",target=library!.id,rows=Pick(c,main,"wdmnew")},
+            "batchToLib"=>new Change{action="move",target=library!.id,rows=Pick(c,main,"SpaceTome")},
+            "repairMove"=>new Change{action="move",target=library!.id,rows=main.Entries
+                .Where(e=>e.word is "算什么" or "为什么" or "看什么")
+                .Select(e=>new RowId{book=e.book,line=e.line,correction=e.inspection?.cleaned}).ToArray()},
             "settings"=>new Change{action="phraseSettings",target=library!.id,enabled=false,offSchemas=new[]{"shuangpin"}},
             "default"=>new Change{action="phraseSettings",target=main.id,enabled=false,offSchemas=new[]{"pinyin"}},
             "disable"=>new Change{action="phraseSettings",target=group.id,enabled=false,offSchemas=new[]{"shuangpin"}},
@@ -76,6 +132,7 @@ static partial class Tests
     static void NewPhrases(string root)
     {
         CheckPhraseOrder(Path.Combine(root,"状态排序"));
+        BatchPhraseMove(Path.Combine(root,"批量移动"));
         const string betaMinimum="0.137.0-beta.2";
         Check(WindVersion.Supports(WindVersion.Minimum),"手动维护的最低版本无效");
         foreach(string v in new[]{"","0.136.9","0.137.0-alpha.99","v0.137.0-beta.1","0.137.0-beta","0.137.0.0","0.138.foo","0.137.0-beta.02"})

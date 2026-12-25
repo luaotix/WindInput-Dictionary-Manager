@@ -7,7 +7,7 @@
 #compatibility input{flex:1}
 #compatibility .organizerButtons{justify-content:flex-end}
 #libraryTools{display:flex;align-items:center;gap:.4rem;margin-left:auto;font-size:var(--type-control)}
-#libraryTools:not([hidden])+#everywhere,#compareCurrent:not([hidden])+#libraryTools{margin-left:0}
+#libraryTools:not([hidden])~#everywhere,#compareCurrent:not([hidden])+#libraryTools{margin-left:0}
 .heading:has(#libraryTools:not([hidden])){flex-wrap:wrap}
 #organizerCancel[hidden]+#organizerSave{margin-left:auto}
 #books .phraseTree .foldRow{margin:0 0 0 .8rem}

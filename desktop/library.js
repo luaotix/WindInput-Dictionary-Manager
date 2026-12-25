@@ -28,6 +28,7 @@ function switchPage(name){
   for(const [id,view] of [['manage','library'],['compare','analysis'],['settings','preferences']])
     $(id).classList.toggle('active',view===name);
   document.body.dataset.page=name;
+  schedulePhraseRefresh();
   syncCaptionSettings();
   if(name==='browse')$('query').focus();
   if(name!=='browse'&&name!=='analysis')recordView();
@@ -36,8 +37,9 @@ function searchScope(){
   const filters=tempMode()?tempCriteria():{};
   if(slice)return {...filters,filter:slice.kind,peer:slice.peer,comparison:slice.comparison};
   if(tempMode())return filters;
-  if(isPhraseBranch(scope))return {include:books.filter(b=>b.isPhrase&&b.isSystem===(scope==='phraseSystems')).map(b=>b.id)};
-  return scope!=='all' && groups[scope]?{include:books.filter(b=>category(b)===scope).map(b=>b.id)}:{};
+  if(isPhraseBranch(scope))filters.include=books.filter(b=>b.isPhrase&&b.isSystem===(scope==='phraseSystems')).map(b=>b.id);
+  else if(scope!=='all'&&groups[scope])filters.include=books.filter(b=>category(b)===scope).map(b=>b.id);
+  return filters;
 }
 function clearSlice(){
   if(slice)resetSelection();
@@ -51,7 +53,9 @@ function resetComparison(){
   search();
 }
 function rememberAdd(change){
-  pendingAdd={target:books[change.target].identity,word:change.word.trim(),phrases:books[change.target].isPhrase,code:change.code};
+  const phrases=books[change.target].isPhrase;
+  pendingAdd={target:books[change.target].identity,word:phrases?change.word:change.word.trim(),phrases,code:change.code,
+    multiple:!!change.supplementLine||!!change.extraCodes?.some(s=>s.trim())};
 }
 function receiveAdd(m){
   if(m.books && pendingAdd && m.status){
@@ -60,7 +64,13 @@ function receiveAdd(m){
       lastPhraseTarget.set(m.user,pendingAdd.target);
     }else prefs.target=pendingAdd.target;
     persist(m.revision);
-    $('query').value=pendingAdd.phrases?pendingAdd.code.trim():pendingAdd.word;
+    if(pendingAdd.multiple){
+      // 单行搜索框无法容纳换行，用最长的非空行查找多行短语。
+      const lines=pendingAdd.word.split(/[\r\n]+/).map(line=>line.trim());
+      const query=lines.reduce((a,b)=>a.length>=b.length?a:b);
+      $('query').value=query||pendingAdd.code.trim();
+      setMatch(query===pendingAdd.word);
+    }else $('query').value=pendingAdd.phrases?pendingAdd.code.trim():pendingAdd.word;
     scope=pendingAdd.phrases?String(books.find(b=>b.identity===pendingAdd.target)?.id??'phrase'):'all';
   }
   pendingAdd=null;
@@ -80,18 +90,20 @@ function resetLookup(){
 }
 function requestLookup(query){
   const q=query.trim();
-  if(!tempMode()&&!phraseMode()&&!slice&&q&&(domain.id==='english'||/\p{Script=Han}/u.test(q)||domain.table&&/[^\x00-\x7f]/.test(q)))
+  if(!tempMode()&&!recordMode()&&!phraseMode()&&!slice&&q&&(domain.id==='english'||/\p{Script=Han}/u.test(q)||domain.table&&/[^\x00-\x7f]/.test(q)))
     post('lookup',{query:q,ticket:lookupId});
 }
 function coverageText(q,result){
   const text='「'+q+'」';
   if(!result.total)return text+'未收录'+($('warning').hidden?'':'（仅检查了已读取的词库）');
-  const sources=result.sourceIds.map(id=>books[id]);
+  const sources=result.sourceIds.map(id=>books[id]).filter(b=>!b.isPhrase);
+  const phrases=result.sources-sources.length;
+  if(!sources.length)return text+'仅短语收录 · '+phrases+' 个短语来源';
   const active=sources.filter(b=>b.group!=='temp');
   const system=active.filter(b=>b.isSystem).length,managed=active.length-system;
   const status=!active.length?'仅临时词库收录':!managed?'仅'+groups.system+'收录，可加入自管库':active.every(b=>b.enabled===false)?'仅停用分库收录':'已收录';
   const counts=[managed?'自管库 '+managed:'',system?groups.system+' '+system:'',sources.length>active.length?'临时库 '+(sources.length-active.length):''].filter(Boolean);
-  return text+status+' · '+result.sources+' 个词库（'+counts.join('，')+'）';
+  return text+status+' · '+sources.length+' 个词库（'+counts.join('，')+'）'+(phrases?' · 另有 '+phrases+' 个短语来源':'');
 }
 function showLookup(m){
   if(phraseMode()||m.ticket!==lookupId||m.query!==$('query').value.trim()||slice)return;
@@ -99,7 +111,7 @@ function showLookup(m){
   $('lookup').hidden=editing;
   $('coverage').textContent=coverageText(m.query,m.result);
   $('seeWord').hidden=!m.result.total;
-  $('quick').hidden=m.result.sourceIds.some(id=>!books[id].isSystem&&books[id].group!=='temp')||$('add').disabled;
+  $('quick').hidden=m.result.sourceIds.some(id=>!books[id].isPhrase&&!books[id].isSystem&&books[id].group!=='temp')||$('add').disabled;
   if(!$('quick').hidden){
     const dest=$('quickBook');
     dest.replaceChildren();
@@ -114,14 +126,18 @@ function showLookup(m){
 }
 $('seeWord').onclick=()=>{
   $('mode').lastElementChild.click();
-  choose('all',false,null,null,true);
+  choose('all');
 };
+function quickChange(){
+  return {action:'add',target:Number($('quickBook').value),word:$('query').value.trim(),code:$('quickCode').value,weight:$('quickWeight').value};
+}
 $('quickSave').onclick=()=>{
-  if(quickSaving||loading||editing||!hasLookup||$('quick').hidden||composing||!$('quickCode').value.trim())return;
-  const change={action:'add',target:Number($('quickBook').value),word:$('query').value.trim(),code:$('quickCode').value,weight:$('quickWeight').value};
+  if(quickSaving||loading||!hasLookup||$('quick').hidden||composing||!$('quickCode').value.trim())return;
+  if(editing)return addition?.quick&&saveEditor();
+  const change=quickChange();
   rememberAdd(change);
   quickSaving=true;
-  $('quickSave').textContent='正在保存…';
+  $('quickSave').textContent='正在保存……';
   $('browse').inert=document.querySelector('aside').inert=true;
   post('save',{change,revision});
 };
@@ -130,7 +146,11 @@ function autoCode(q,input,holder,keep=false){
   readings.set(input.id,item);
   holder.replaceChildren();
   if(!keep)input.value='';
-  if(input.id==='quickCode')$('quickSave').disabled=!input.value.trim();
+  inspectInput(input);
+  if(input.id==='quickCode'){
+    $('quickSave').disabled=!input.value.trim();
+    if(addition?.quick)scheduleAdditionCheck();
+  }
   input.oninput=()=>{
     item.manual=true;
     if(domain.id==='english')holder.textContent=input.value.trim()?'手动编码':'请填写英文编码';
@@ -146,11 +166,13 @@ function showReading(m){
   const r=m.reading;
   if(!item.manual){
     input.value=r.code;
+    inspectInput(input);
     if(input.id==='editCode'&&actionOpen==='add'&&initialFields.editWord===$('editWord')?.value)
       initialFields.editCode=r.code;
   }
   if(input.id==='quickCode')$('quickSave').disabled=!input.value.trim();
   input.placeholder='请填写'+domain.codeLabel;
+  if(input.id==='editCode'||addition?.quick)scheduleAdditionCheck();
   holder.replaceChildren();
   const source=domain.id==='english'?(item.manual?'保留当前编码':settingsData.lowercaseEnglishCode?'英文小写编码':'沿用英文词条'):
     r.partial?'含未识别字符，请核对编码':r.online?'清风出码':domain.table?'本地码表':'本地拼音表';
@@ -168,7 +190,7 @@ function showReading(m){
       if(parts.length!==r.code.split(/\s+/).length){input.focus();return}
       parts[pos]=pick.value;
       input.value=parts.join(' ');
-      input.oninput();
+      input.dispatchEvent(new Event('input',{bubbles:true}));
     };
     holder.append(pick);
   }
@@ -186,7 +208,7 @@ function setupPronunciation(word,code,action){
     const id=editLookup=++requestId;
     readings.delete(code.id);
     note.textContent='';
-    if(!initial){code.value='';holder.replaceChildren()}
+    if(!initial){code.value='';holder.replaceChildren();inspectInput(code)}
     if(!q)return;
     const run=()=>{
       if(!word.isConnected||id!==editLookup)return;
@@ -228,8 +250,8 @@ function startCompare(id,range){
   if([...pool.options].some(o=>o.value===oldRange))pool.value=oldRange;
   runCompare();
 }
-$('compare').onclick=$('toCompare').onclick=()=>startCompare(books[+scope]?.id);
-$('compareCurrent').onclick=()=>startCompare(+scope);
+$('compare').onclick=$('toCompare').onclick=()=>startCompare(currentDictionary()?.id);
+$('compareCurrent').onclick=()=>startCompare(currentDictionary()?.id);
 $('subject').onchange=$('pool').onchange=runCompare;
 function runCompare(){
   report=null;
@@ -245,7 +267,7 @@ function runCompare(){
   const pool=$('pool').value,book=+$('subject').value;
   const include=books.filter(b=>!b.isPhrase&&b.id!==book&&(pool==='all'||(pool==='normal'?b.group!=='temp':category(b)===pool))).map(b=>b.id);
   if(!include.length){restoring=null;$('analysisNote').textContent='此范围没有其他词库，请更换对比范围。';return}
-  $('analysisNote').textContent='正在对比 '+include.length+' 个词库…';
+  $('analysisNote').textContent='正在对比 '+include.length+' 个词库……';
   post('compare',{book,include,revision,ticket:comparison});
 }
 function drill(peer,kind,label){

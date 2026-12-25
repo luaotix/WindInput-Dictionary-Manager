@@ -35,10 +35,12 @@ public sealed partial class DictionaryWorkspace : IDisposable
     private int captionDpi,initialSize;
     private bool closing,started,loading,saving,rendererFailed;
     private Dictionary<string,UiPalette>? palettes;
-    internal Dictionary<string,UiPalette> Palettes => palettes??=UiPalette.Read(Path.Combine(home,"desktop"));
+    private readonly string assets;
+    internal Dictionary<string,UiPalette> Palettes => palettes??=UiPalette.Read(assets);
     private const string Origin="wdm-local://app", PageUrl=Origin+"/index.html";
     private readonly JavaScriptSerializer json = new() { MaxJsonLength = 16*1024*1024 };
     private int revision;
+    private CodeNotices codeNotices=CodeNotices.Empty;
     private Storage storage=null!;
     private Pronunciation pronunciation=null!;
     private CancellationTokenSource? analysis;
@@ -50,7 +52,11 @@ public sealed partial class DictionaryWorkspace : IDisposable
     private string install="", user="";
 
     public DictionaryWorkspace(string applicationDirectory,string profileDirectory)
+        : this(applicationDirectory,profileDirectory,Path.Combine(applicationDirectory,"desktop")) {}
+
+    public DictionaryWorkspace(string applicationDirectory,string profileDirectory,string assetDirectory)
     {
+        assets=assetDirectory.Length==0?"":Path.GetFullPath(assetDirectory);
         home=Path.GetFullPath(applicationDirectory);
         profile=Path.GetFullPath(profileDirectory);
         View.Disposed+=(_,_)=>{
@@ -123,7 +129,7 @@ public sealed partial class DictionaryWorkspace : IDisposable
         core.DownloadStarting+=(_,e)=>e.Cancel=true;
         core.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
         core.WebMessageReceived+=OnMessage;
-        var bytes=DictionaryView.Build(Path.Combine(home,"desktop"),UiTheme,string.Concat(Palettes.Values.Select(p=>p.Css)));
+        var bytes=DictionaryView.Build(assets,UiTheme,string.Concat(Palettes.Values.Select(p=>p.Css)));
         core.WebResourceRequested+=(_,e)=>e.Response=
             e.Request.Uri==PageUrl && e.Request.Method=="GET" && e.ResourceContext==CoreWebView2WebResourceContext.Document
             ? env.CreateWebResourceResponse(new MemoryStream(bytes,false),200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-DNS-Prefetch-Control: off")
@@ -154,7 +160,7 @@ public sealed partial class DictionaryWorkspace : IDisposable
                 return null;
             }catch(Exception ex) when(ex.HResult==unchecked((int)0x8007139F)){
                 if(closing)return null;
-                if(delay>800)throw new InvalidOperationException("当前数据目录的界面运行参数不一致，请关闭使用此目录的所有 WDM 窗口后重新打开。");
+                if(delay>800)throw new InvalidOperationException("当前数据目录的界面运行参数不一致，请关闭使用此目录的所有窗口后重新打开。");
                 await Task.Delay(delay);
             }
         }
@@ -231,6 +237,16 @@ public sealed partial class DictionaryWorkspace : IDisposable
     }
 
     public Task<bool> CanCloseAsync()=>CheckCloseAsync(()=>View.ExecuteScriptAsync("closeSnapshot()"));
+
+    public void NotifyPhrasesChanged() => PostJson(new {hostPhrasesChanged=true});
+
+    public async Task<bool> CanHideAsync()
+    {
+        if(saving||pickingFolder)return false;
+        if(!Ready||closing)return true;
+        var result=await RunViewScriptAsync(()=>View.ExecuteScriptAsync("canHideWorkspace()"));
+        return result=="true"&&!saving&&!pickingFolder;
+    }
 
     private async Task<bool> CheckCloseAsync(Func<Task<string>> capture)
     {
@@ -374,12 +390,17 @@ public sealed partial class DictionaryWorkspace : IDisposable
     {
         currentOptions=options??storage.ReadBookOptions();
         if(options==null)next.Configure(currentOptions);
+        try{codeNotices=storage.ReadCodeNotices();}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException){
+            codeNotices=CodeNotices.Empty;
+            next.Warnings.Add("无法读取编码忽略记录，暂时显示所有编码提示。"+ex.Message);
+        }
         pronunciation=MakePronunciation(install,next);
         PostJson(new {options=currentOptions});
         catalog=next;
         revision++;
         var resume=revision==1||moved?ReadView():null;
-        PostJson(new {resume,rootKey=RootKey,launchScope=revision==1?RequestedScope:null,books=catalog.Books, warnings=catalog.Warnings, phraseSchemas=catalog.PhraseSchemas, activeSchema=catalog.ActiveSchema, domains=DomainInfo(), install,user, size=Page.Size,revision,status,moved,staySettings,limits=moved?SavedLimits():null });
+        PostJson(new {resume,rootKey=RootKey,launchScope=revision==1?RequestedScope:null,books=catalog.Books,tables=catalog.Tables, warnings=catalog.Warnings, phraseSchemas=catalog.PhraseSchemas, activeSchema=catalog.ActiveSchema, domains=DomainInfo(), install,user, size=Page.Size,revision,status,moved,staySettings,limits=moved?SavedLimits():null });
     }
     private async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
@@ -415,7 +436,8 @@ public sealed partial class DictionaryWorkspace : IDisposable
                     if(saving){PostJson(new {refreshBusy="正在处理其他操作，请稍后刷新。"});return;}
                     if (loading || !CheckVersion()) return;
                     loading=true;
-                    try { await Reload(await EnforceRetention()); }
+                    // 后台预加载只读取词库，保留策略在手动刷新和写入时照常执行。
+                    try { await Reload(View.Visible ? await EnforceRetention() : null); }
                     finally { loading=false; }
                     break;
                 case "remember":
@@ -424,6 +446,15 @@ public sealed partial class DictionaryWorkspace : IDisposable
                 case "locations":
                     try {PostJson(new {message.id,data=await Locations(r.scope)});}
                     catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
+                    break;
+                case "editRecords":
+                case "importRecords":
+                case "exportRecords":
+                    try{
+                        if(loading||saving||pickingFolder||catalog==null||r.revision!=revision)
+                            throw new InvalidOperationException("数据已变化，请刷新后重试。");
+                        PostJson(new {message.id,data=await RecordFileAsync(r,catalog)});
+                    }catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
                     break;
                 case "sidebar":
                     SidebarWidth=r.width;
@@ -576,6 +607,29 @@ public sealed partial class DictionaryWorkspace : IDisposable
                     }
                     finally { saving=loading=false; }
                     break;
+                case "checkAddition":
+                    try{
+                        var additionCatalog=catalog;
+                        if(loading||additionCatalog==null||r.revision!=revision||r.change==null)
+                            throw new InvalidOperationException("词库已变化，请重新选择。");
+                        var batch=await Task.Run(()=>additionCatalog.CheckAddition(r.change));
+                        PostJson(new {message.id,data=batch});
+                    }catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
+                    break;
+                case "inspectCode":
+                    try{
+                        if(loading||catalog==null||r.revision!=revision)throw new InvalidOperationException("词库已变化，请重新选择。");
+                        PostJson(new {message.id,data=catalog.InspectCode(r.book,r.query)});
+                    }catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
+                    break;
+                case "ignoreCode":
+                    try{
+                        if(loading||saving||catalog==null||r.revision!=revision)throw new InvalidOperationException("词库已变化，请重新选择。");
+                        var ignored=catalog.Preview(r.rows).Single();
+                        codeNotices=storage.IgnoreCode(ignored);
+                        PostJson(new {message.id,data=true});
+                    }catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
+                    break;
                 case "selectionPreview":
                     try{
                         if(loading||catalog==null||r.revision!=revision)throw new InvalidOperationException("词库已变化，请重新选择。");
@@ -606,16 +660,24 @@ public sealed partial class DictionaryWorkspace : IDisposable
                                 filter=relations.Filter(r.peer,r.filter);
                             }
                             bool range=r.op=="selectRange";
+                            var notices=r.op=="search"||range?codeNotices:null;
                             var page=await Task.Run(()=>snapshot.Search(same ? (r.phrases?"phrase":"all") : r.scope,r.query,same || r.exact,r.page,source.Token,
                                 same,r.op=="selectMatches",same?null:r.include,filter,same||r.op=="selectMatches"?"":r.sort,r.descending,
                                 range?r.from:-1,range?r.to:-1,r.maxUses,r.minIdle,
-                                r.op=="search"&&r.marker!=null?snapshot.Locate(r.marker.book,r.marker.line,r.marker.mark,source.Token):null));
+                                r.op=="search"&&r.marker!=null?snapshot.Locate(r.marker.book,r.marker.line,r.marker.mark,source.Token):null,
+                                notices));
                             if(source.IsCancellationRequested||snapshot!=catalog)return;
                             if(selecting){
-                                // 只传前 100 条原文。其余保留定位、禁止移动和删除覆盖记录的提示所需标记。
+                                // 后续行只传移动所需的异常标记，避免展开整批字符详情。
                                 var rows=page.rows.Take(Page.Size).ToArray();
-                                var rest=page.rows.Skip(Page.Size).Select(x=>new[]{x.book,x.line,
-                                    x.phrase?.overrides==true?2:!string.IsNullOrEmpty(x.phrase?.category)?1:0}).ToArray();
+                                var rest=await Task.Run(()=>page.rows.Skip(Page.Size).Select(x=>{
+                                    source.Token.ThrowIfCancellationRequested();
+                                    var check=x.inspection;
+                                    int flags=check==null?0:1|(check.error?2:0)|(check.repairable?4:0);
+                                    return new[]{x.book,x.line,
+                                        x.phrase?.overrides==true?2:!string.IsNullOrEmpty(x.phrase?.category)?1:0,flags};
+                                }).ToArray(),source.Token);
+                                if(source.IsCancellationRequested||snapshot!=catalog)return;
                                 PostJson(new {r.op,r.ticket,result=new {page.total,rows,rest}});
                             }else PostJson(new {r.op,r.ticket,result=page,marks=r.op=="search"?page.rows.Select(Catalog.Fingerprint).ToArray():null});
                         }

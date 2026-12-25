@@ -13,7 +13,7 @@ function showOverride(book){
       if(pendingOverride)return;
       pendingOverride={view:document.body.dataset.page,scroll:document.querySelector('.bookTable').scrollTop};
       dialog.inert=true;
-      $('organizerError').textContent='正在备份并恢复…';
+      $('organizerError').textContent='正在备份并恢复……';
       post('save',{revision,change:{action:'useBuiltIn',target:book.id}});
     });
     confirm.append(node('p','将完整备份用户覆盖文件并从清风词库目录移除，随后使用内置版。可在「保存记录」中撤销。'),
@@ -26,7 +26,7 @@ function showOverride(book){
   if(!body)return;
   dialog.classList.add('overrideDialog');
   save.disabled=true;
-  const summary=node('p','正在核对两个版本…','overrideSummary');
+  const summary=node('p','正在核对两个版本……','overrideSummary');
   const paths=node('details'),pathTitle=node('summary','文件位置');
   paths.append(pathTitle);
   const tools=node('div',null,'line overrideTools'),filter=node('select',null,'wt-input'),query=node('input');

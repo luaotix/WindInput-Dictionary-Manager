@@ -46,7 +46,7 @@ async function loadBackupPlan(){
   cleanupPreview=null;
   $('previewCleanup').disabled=true;
   $('backupStats').textContent=$('backupContext').textContent='';
-  $('cleanupEstimate').textContent='正在核对备份…';
+  $('cleanupEstimate').textContent='正在核对备份……';
   try{
     const result=await send('backupPlan',{revision,scope,keep,selected:backupSelection});
     if(request!==backupRequest||!dataDialog.open)return;
@@ -99,7 +99,7 @@ $('confirmCleanup').onclick=async()=>{
   const {token,plan}=cleanupPreview;
   clearingBackups=true;
   $('confirmCleanup').disabled=$('dataClose').disabled=true;
-  dataStatus('正在清理…');
+  dataStatus('正在清理……');
   try{
     await send('clearBackups',{revision,token});
     dataStatus('已清理 '+number(plan.count)+' 条备份，约 '+displaySize(plan.freed)+'。');
@@ -297,14 +297,14 @@ $('cacheConfirm').onclick=async()=>{
   clearingCache=true;
   document.body.inert=true;
   document.body.setAttribute('aria-busy','true');
-  $('storageStatus').textContent='正在清理网页缓存…';
+  $('storageStatus').textContent='正在清理网页缓存……';
   $('storageStatus').dataset.state='';
   $('cacheReview').hidden=true;
   $('clearWebCache').disabled=true;
   try{
     await send('clearCache',{revision});
     $('storageStatus').dataset.state='ok';
-    $('storageStatus').textContent='已清理 WDM 网页缓存。';
+    $('storageStatus').textContent='已清理词库界面的网页缓存。';
     refreshStorage();
   }catch(error){storageError(error)}
   finally{

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);WDM_MODULE</DefineConstants>
+    <DefineConstants Condition="'$(Configuration)' == 'Stable'">$(DefineConstants);WDM_STABLE</DefineConstants>
+    <!-- 宿主提供经校验的 SDK，独立构建则继续使用 NuGet。 -->
+    <_WebView2Managed Condition="'$(WtmWebView2Root)' == ''">$(PkgMicrosoft_Web_WebView2)/lib/net45</_WebView2Managed>
+    <_WebView2Managed Condition="'$(WtmWebView2Root)' != ''">$(WtmWebView2Root)</_WebView2Managed>
+    <_WebView2Managed Condition="'$(WtmWebView2Root)' != '' And !Exists('$(_WebView2Managed)/Microsoft.Web.WebView2.Core.dll')">$(WtmWebView2Root)/lib/net45</_WebView2Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 与独立窗口使用相同的工作区，组件不包含窗口和进程入口。 -->
+    <Compile Include="../Desktop/*.cs" Exclude="../Desktop/App.cs;../Desktop/TitleBar.cs;../Desktop/WindowState.cs" />
+    <ProjectReference Include="../Core/Wdm.Core.csproj" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2210.55" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" Condition="'$(WtmWebView2Root)' == ''" />
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(_WebView2Managed)/Microsoft.Web.WebView2.Core.dll" />
+    <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="$(_WebView2Managed)/Microsoft.Web.WebView2.WinForms.dll" />
+    <EmbeddedResource Include="../../desktop/*.css;../../desktop/*.js;../../desktop/index.html;../../desktop/palettes.json;../../desktop/brand.png" LogicalName="desktop.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

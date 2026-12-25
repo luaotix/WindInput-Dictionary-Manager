@@ -27,6 +27,8 @@ public sealed partial class DictionaryWorkspace
         try {
             interfaceOptions=json.Deserialize<Dictionary<string,object>>(currentAppearance)
                 ?? throw new ArgumentException();
+            if(interfaceOptions.TryGetValue("startup",out var data)&&data is Dictionary<string,object> startup)
+                startup.Remove("filters");
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or FormatException or OverflowException) {
             interfaceOptions=new();
@@ -47,8 +49,8 @@ public sealed partial class DictionaryWorkspace
             if(changes.density is not ("compact" or "normal" or "open"))throw new InvalidDataException("请选择词条行距。");
             next["density"]=changes.density;
         }
-        if(changes.resetWidths){next.Remove("widths");next.Remove("tempWidths");}
-        if(changes.resetColumns){next.Remove("columnOrder");next.Remove("tempOrder");}
+        if(changes.resetWidths){next.Remove("widths");next.Remove("tempWidths");next.Remove("freqWidths");next.Remove("shadowWidths");}
+        if(changes.resetColumns){next.Remove("columnOrder");next.Remove("tempOrder");next.Remove("freqOrder");next.Remove("shadowOrder");}
         return json.Serialize(next);
     }
 
@@ -96,7 +98,7 @@ public sealed partial class DictionaryWorkspace
 
         PreferenceFile.Locked(InterfaceFile,()=>{
             if(editGlobal && ReadOptions(InterfaceFile)!=currentAppearance)
-                throw new InvalidOperationException("其他窗口已修改全局设置。请重新打开 WDM 后再修改。");
+                throw new InvalidOperationException("其他窗口已修改全局设置。请重新打开当前窗口后再修改。");
             if(layout!=null && storage.ReadBookOptions()!=currentOptions)
                 throw new InvalidOperationException("其他窗口已修改词库设置，请刷新词库后重试。");
             // 先替换全局偏好，按方案的文件仍由 Storage 在原互斥锁中二次检查并提交。

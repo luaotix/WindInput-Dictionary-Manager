@@ -15,7 +15,7 @@ $('scanDomains').onclick=()=>changeDomain(domain.id,null,true,'rescan');
 let domainObserver;
 function arrangeDomains(buttons){
   const tabs=$('domainTabs'),menu=$('domainMenu'),measure=$('domainMeasure');
-  const more=node('button','···','domainMore');
+  const more=node('button','……','domainMore');
   more.title='其他已开启方案';
   more.setAttribute('aria-label',more.title);
   more.setAttribute('aria-expanded','false');
@@ -176,7 +176,7 @@ function changeDomain(scope,enabled,open,op='domain'){
   document.body.inert=true;
   document.body.setAttribute('aria-busy','true');
   $('domainNote').dataset.state='';
-  $('domainNote').textContent=op==='rescan'?'正在扫描…':'正在更新…';
+  $('domainNote').textContent=op==='rescan'?'正在扫描……':'正在更新……';
   post(op,{scope,schemes:enabled,open,revision});
   return true;
 }
@@ -215,7 +215,7 @@ function domainMessage(m){
   if(changingDomain){
     finishDomainChange();
     $('domainNote').dataset.state=m.domainError?'error':'ok';
-    $('domainNote').textContent=m.domainError||($('domainNote').textContent==='正在扫描…'?'已识别 '+all.length+' 个方案，已开启 '+enabled.length+' 个。':'已保存');
+    $('domainNote').textContent=m.domainError||($('domainNote').textContent==='正在扫描……'?'已识别 '+all.length+' 个方案，已开启 '+enabled.length+' 个。':'已保存');
     if(m.domainError)orgNote(m.domainError,'error');
   }
   domain=all.find(d=>d.id===active)??{id:'',label:'',codeLabel:'编码',example:''};
@@ -240,7 +240,7 @@ function domainMessage(m){
 }
 function showPeers(row,b){
   $('codePeers').hidden=true;
-  if(domain.table&&!b.isPhrase&&row.code)
+  if(domain.table&&!b.isPhrase&&!recordMode()&&row.code)
     post('sameCode',{revision,ticket:detailId,query:row.code});
 }
 function previewPeers(item){

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Drawing;
 using System.Linq;
@@ -133,11 +134,62 @@ partial class MainWindow
         }
         Activate();web.Focus();
     }
+    private async Task TestPhraseOrder(DictionaryWorkspace app)
+    {
+        Task<string> Run(string command)=>app.View.ExecuteScriptAsync(command);
+        async Task Expect(string condition){
+            for(int i=0;i<100;i++){
+                await Task.Delay(50);
+                if(await Run("!organizationBusy()&&!loading&&!$('results').inert&&("+condition+")")=="true")return;
+            }
+            throw new Exception("短语拖动 "+condition+" "+await Run("[scope,names(),prefs.order,$('orgStatus').textContent,$('warning').textContent]"));
+        }
+        await Run(@"const files=()=>[...document.querySelectorAll('.phraseFiles button')],
+            names=()=>files().map(el=>books[el.dataset.scope].name).join(),
+            point=(el,f)=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height*f]};
+            files()[0].click()");
+        await Expect("files().length===5&&names().startsWith('默认库,A库,B库,')&&currentRows.length>0");
+        await Run("$('results').querySelector('input').click();$('results').querySelector('button').click()");
+        await Expect("selection.size===1&&!$('detail').hidden");
+        async Task Drag(int from,int to,bool after,bool cancel=false){
+            await Run($"files()[{to}].scrollIntoView({{block:'center'}})");
+            await Task.Delay(100);
+            var pts=json.Deserialize<double[][]>(await Run($"[point(files()[{from}],.5),point(files()[{to}],{(after?".75":".25")})]"));
+            async Task Mouse(string type,int index,int buttons){
+                await app.View.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    json.Serialize(new {type,x=pts[index][0],y=pts[index][1],button="left",buttons,clickCount=1}));
+            }
+            await Mouse("mousePressed",0,1);
+            await Mouse("mouseMoved",1,1);
+            await Task.Delay(80);
+            if(cancel)await Run("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+            await Mouse("mouseReleased",1,0);
+        }
+        var initial=app.TestOptions;
+        await Drag(2,1,false,true);
+        await Expect("files()[0].classList.contains('active')&&!$('detail').hidden&&!document.body.classList.contains('sortingBooks')");
+        await Drag(2,3,false);
+        await Expect("names().startsWith('默认库,A库,B库,')&&!document.querySelector('[data-drop]')");
+        if(app.TestOptions!=initial)throw new Exception("取消或跨组拖动不应写入设置");
+        await Drag(2,1,false);
+        await Expect("names().startsWith('默认库,B库,A库,')&&selection.size===1&&!$('detail').hidden");
+        await Drag(0,1,true);
+        await Expect("names().startsWith('B库,默认库,A库,')&&files()[1].classList.contains('active')");
+        await Run("const expectedSystem=files().slice(3).reverse().map(el=>books[el.dataset.scope].name).join()");
+        await Drag(4,3,false);
+        await Expect("names()==='B库,默认库,A库,'+expectedSystem");
+        await Run("const beforeRefresh=revision;$('refresh').click()");
+        await Expect("revision>beforeRefresh&&names()==='B库,默认库,A库,'+expectedSystem");
+        if(app.TestStorage.History().Length!=0)throw new Exception("短语库排序不应修改词库");
+    }
+
     // 只使用工作区公开入口。普通 Form 没有 WDM 窗口、布局文件和标题栏实现。
     private async Task TestResume()
     {
         var folder=Path.Combine(profile,"restore-test");
         Directory.CreateDirectory(folder);
+        var nav=Path.Combine(folder,"navigation.json");
+        File.WriteAllText(Path.Combine(folder,"appearance.json"),"{\"startup\":{\"mode\":\"last\",\"filters\":true,\"sort\":true}}");
         string temp="",original="";
         // 复用同一个隔离配置和用户目录，反复销毁并新建工作区，避免把页面后退误作重启恢复。
         for(int pass=0;pass<10;pass++){
@@ -163,35 +215,70 @@ partial class MainWindow
                 original="---\ncolumns: [text, code, weight, count, created_at]\n...\n"+
                     string.Concat(Enumerable.Range(0,325).Select(i=>$"山海{i}\tshan hai\t800\t2\t{now-90000-i}\n"));
                 File.WriteAllText(temp,original);
+                var phrases=Path.Combine(app.TestUser,"data","phrases");
+                foreach(var name in new[]{"A库","B库"})
+                    File.WriteAllText(Path.Combine(phrases,name+".phrases.dict.yaml"),"---\ncolumns: [code,text,weight,position,enabled]\nwind: {kind: phrase_lib, escape: true}\n...\n");
+                File.WriteAllText(Path.Combine(phrases,"extra.phrases.toml"),"name='附加组'\n[[phrases]]\ncode='abc'\ntext='示例'\n");
                 await Run("$('refresh').click()");
                 await Expect("books.some(b=>b.canManageTemp) && !$('results').inert");
+                await TestPhraseOrder(app);
                 await Run("$('settings').click()");
-                await Expect("$('startMode').value==='last' && $('keepSort').checked && !$('keepFilters').checked");
-                await Run("$('keepFilters').click();$('startMode').value='fixed';$('startMode').onchange({target:$('startMode')});$('startScope').value='temp';$('startScope').onchange({target:$('startScope')});$('startOptions').scrollIntoView({block:'center'})");
+                await Expect("$('startMode').value==='last' && $('keepSort').checked && !$('keepFilters') && !$('clearRestored') && !('filters' in settingsData.startup)");
+                await Run("$('startMode').value='fixed';$('startMode').onchange({target:$('startMode')});$('startScope').value='temp';$('startScope').onchange({target:$('startScope')});$('startOptions').scrollIntoView({block:'center'})");
                 await Expect("dirtySettings() && settingsDraft.value.startup.scope==='temp'");
                 if(UiTestRun.Capture){
                     using var shot=File.Create(Path.Combine(home,"startup.png"));
                     await app.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
                 }
-                await Run("$('discard').click();$('keepFilters').click();$('saveOptions').click()");
-                await Expect("!dirtySettings() && !savingOptions && settingsData.startup.filters && settingsData.startup.mode==='last'");
+                await Run("$('discard').click()");
+                await Expect("!dirtySettings() && !savingOptions && settingsData.startup.mode==='last'");
                 await Run("$('back').click();choose('temp')");
                 await Expect("!$('results').inert && currentRows[0]?.temp?.uses===2");
+                await Run("openEditor('move',[currentRows[0]]);$('destination').value=books.find(b=>b.name==='文学补充').id;$('destination').dispatchEvent(new Event('change'));$('cancel').click();openEditor('move',[currentRows[1]])");
+                await Expect("!$('apply').disabled && books[buildChange().target].name==='文学补充'");
+                await Run("$('cancel').click()");
                 await Run("headers.lastUsed.querySelector('button').click();$('query').value='山海';$('minIdle').value='1';search(2)");
                 await Expect("page===2 && currentRows[12]?.word==='山海212'");
                 await Run("$('results').scrollTop=180;$('results').children[12].querySelector('button').click();$('allRows').click();choose('all')");
-                await Expect("!$('results').inert && !sortState.sort && !$('query').value");
+                await Expect("!$('results').inert && !sortState.sort && $('query').value==='山海' && !$('minIdle').value");
                 await Run("choose('temp')");
                 await Expect("page===2 && sortState.sort==='lastUsed' && sortState.descending && $('word').textContent==='山海212' && !$('detail').hidden && positions.get('temp').scroll>0");
+                await Run("choose('all')");
+                await Expect("!$('results').inert && $('query').value==='山海'");
+                await Run("$('clear').click()");
+                await Expect("!$('results').inert && !$('query').value");
+                await Run("sideNavigate(-1)");
+                await Expect("!restoring && $('query').value==='山海'");
+                await Run("sideNavigate(1)");
+                await Expect("!restoring && !$('query').value");
+                await Run("setMatch(true);choose('temp')");
+                await Expect("!$('results').inert && !$('query').value && exact && page===0 && $('detail').hidden && $('minIdle').value==='1' && sortState.sort==='lastUsed'");
+                await Run("changeDomain('english')");
+                await Expect("!changingDomain && domain.id==='english' && !$('results').inert && exact && !$('query').value && !$('minIdle').value");
+                await Run("$('query').value='OldQuery';search()");
+                await Expect("!$('results').inert && !currentRows.length");
+                await Run("changeDomain('pinyin')");
+                await Expect("!changingDomain && domain.id==='pinyin' && !$('results').inert && scope==='all' && exact && $('query').value==='OldQuery'");
+                await Run("$('clear').click();changeDomain('english')");
+                await Expect("!changingDomain && domain.id==='english' && !$('results').inert && !$('query').value && exact");
+                await Run("changeDomain('pinyin')");
+                await Expect("!changingDomain && domain.id==='pinyin' && !$('results').inert && !$('query').value");
+                await Run("choose('temp')");
+                await Expect("!$('results').inert && $('minIdle').value==='1' && !$('query').value && exact");
+                await Run("$('query').value='山海223';search()");
+                await Expect("!$('results').inert && currentRows.length===1 && !JSON.stringify(workspaceSnapshot()).includes('山海')");
                 await Run("$('allRows').click();$('settings').click()");
             }else if(pass==1){
-                await Expect("scope==='temp' && page===0 && sortState.sort==='lastUsed' && sortState.descending && $('query').value==='山海' && $('minIdle').value==='1' && !$('detail').hidden && $('word').textContent==='山海212' && !selection.size && !$('clearRestored').hidden");
-                await Run("$('clearRestored').click();$('settings').click();$('keepFilters').click();$('saveOptions').click()");
-                await Expect("!dirtySettings() && !savingOptions && !settingsData.startup.filters");
-                await Run("$('back').click();$('query').value='山海223';search()");
-                await Expect("currentRows.length===1");
+                await Expect("[...document.querySelectorAll('.phraseFiles button')].slice(0,3).map(el=>books[el.dataset.scope].name).join()==='B库,默认库,A库'");
+                await Expect("scope==='temp' && page===0 && sortState.sort==='lastUsed' && sortState.descending && !$('query').value && !exact && !$('minIdle').value && $('detail').hidden && !selection.size && currentRows.length===100");
+                await Run("$('results').querySelector('button').click();$('single-move').click()");
+                await Expect("editing && !$('apply').disabled && books[buildChange().target].origin==='main'");
+                await Run("$('cancel').click();search(1)");
+                await Expect("!$('results').inert && page===1 && currentRows.length===25");
+                await Run("$('results').children[10].querySelector('button').click()");
+                await Expect("!$('detail').hidden && $('word').textContent==='山海310'");
             }else if(pass==2){
-                await Expect("scope==='temp' && !$('query').value && !$('minIdle').value && sortState.sort==='lastUsed' && currentRows.length===100");
+                await Expect("scope==='temp' && !$('query').value && !$('minIdle').value && sortState.sort==='lastUsed' && page===1 && !$('detail').hidden && $('word').textContent==='山海310'");
                 await Run("$('settings').click();patchStartup({mode:'fixed',domain:'english',scope:'all',root:rootKey})");
                 await Expect("!$('startScope').disabled && [...$('startScope').options].some(o=>o.value==='main/user.dict.yaml')");
                 await Run("patchStartup({scope:'main/user.dict.yaml'});$('saveOptions').click()");
@@ -209,12 +296,12 @@ partial class MainWindow
                 await Expect("!$('analysis').hidden && !!report");
             }else if(pass==6){
                 await Expect("!$('analysis').hidden && !!report && books[report.source].origin==='main' && $('pool').value==='all'");
-                await Run("$('settings').click();patchStartup({filters:true,sort:true});$('saveOptions').click()");
+                await Run("$('settings').click();patchStartup({sort:true});$('saveOptions').click()");
                 await Expect("!dirtySettings() && !savingOptions");
                 await Run("$('back').click();$('summary').querySelector('button:not(:disabled)').click()");
                 await Expect("!!slice && !$('results').inert && currentRows.length>0");
             }else if(pass==7){
-                await Expect("!!slice && !$('results').inert && currentRows.length>0 && !$('slice').hidden");
+                await Expect("!slice && !$('results').inert && currentRows.length>0 && $('slice').hidden && !$('query').value");
                 await Run("choose(String(books.find(b=>b.name==='文学补充').id))");
                 await Expect("!$('results').inert && !slice && currentRows.length===5");
                 await Run("headers.weight.querySelector('button').click()");
@@ -232,7 +319,17 @@ partial class MainWindow
             if(!await app.CanCloseAsync())throw new Exception("恢复测试无法关闭 "+pass);
             if(pass==0)File.WriteAllText(temp,original.Split(new[]{"...\n"},StringSplitOptions.None)[0]+"...\n"+
                 string.Concat(original.Split('\n').Where(l=>l.StartsWith("山海")).Skip(200).Select(l=>l+"\n")));
-            if(pass==1&&File.ReadAllText(Path.Combine(folder,"navigation.json")).Contains("山海"))throw new Exception("搜索词未清除");
+            var saved=File.ReadAllText(nav);
+            if(new[]{"山海","OldQuery","\"query\"","\"exact\"","\"minIdle\"","\"maxUses\"","@comparison"}.Any(saved.Contains))
+                throw new Exception("浏览记录仍包含搜索或筛选条件");
+            if(pass==0){
+                // 模拟旧版本启用了恢复筛选，旧页码属于筛选结果，不能用于完整列表。
+                var views=json.Deserialize<Dictionary<string,Dictionary<string,object>>>(saved);
+                var active=views.Values.Single(v=>v["active"] is true);
+                var positions=(Dictionary<string,object>)active["positions"];
+                positions["temp"]=new {query="旧搜索",exact=true,minIdle=2,maxUses=3,page=1,sort="lastUsed",descending=true};
+                File.WriteAllText(nav,json.Serialize(views));
+            }
         }
     }
 
@@ -355,6 +452,12 @@ partial class MainWindow
         try
         {
             await Wait("document.querySelectorAll('#results button').length===100");
+            await TestCodeInspection();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_INSPECTION")=="1"){File.WriteAllText(result,"PASS");return;}
+            await TestRecords();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_RECORDS")=="1"){File.WriteAllText(result,"PASS");return;}
+            await TestAdditions();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_ADDITIONS")=="1"){File.WriteAllText(result,"PASS");return;}
             if(Environment.GetEnvironmentVariable("WDM_TEST_WORKSPACE")=="1"){await TestWorkspace();File.WriteAllText(result,"PASS");return;}
             if(Environment.GetEnvironmentVariable("WDM_TEST_RESUME")=="1"){await TestResume();File.WriteAllText(result,"PASS");return;}
             await TestWindowLayout();
@@ -505,7 +608,23 @@ partial class MainWindow
             await web.ExecuteScriptAsync("choose('phraseUsers');$('query').value='date';ctrlShift('f')");
             await Wait("scope==='phrase' && $('query').value==='date' && !$('results').inert");
             await web.ExecuteScriptAsync("choose('all')");
-            await Wait("!phraseMode() && !$('results').inert");
+            await Wait("!phraseMode() && !$('results').inert && $('query').value==='date' && currentRows.length===2 && $('results').innerText.includes('系统短语') && $('results').innerText.includes('停用')");
+            await web.ExecuteScriptAsync("$('query').value='SpaceTools';mod('e')");
+            await Wait("exact && !$('results').inert && currentRows.length===2 && currentRows.every(r=>r.phrase) && $('results').innerText.includes('短语')");
+            await web.ExecuteScriptAsync("$('results').querySelector('button').click();press('F2')");
+            await Wait("editing && $('phraseText').value==='SpaceTools' && $('phraseEnabled').value==='1' && $('editTitle').textContent==='编辑短语'");
+            await web.ExecuteScriptAsync("$('cancel').click();choose('system')");
+            await Wait("!$('results').inert && $('query').value==='SpaceTools' && !currentRows.length");
+            await web.ExecuteScriptAsync("mod('p')");
+            await Wait("scope==='phrase' && exact && $('query').value==='SpaceTools' && !$('results').inert && currentRows.length===2");
+            await web.ExecuteScriptAsync("choose('all');$('query').value='清风徐来';search()");
+            await Wait("!$('results').inert && currentRows.length===1 && $('coverage').textContent.includes('仅短语收录') && !$('quick').hidden");
+            await web.ExecuteScriptAsync("$('query').value='清风';mod('e')");
+            await Wait("!exact && !$('results').inert && currentRows.length===2");
+            await web.ExecuteScriptAsync("$('allRows').click()");
+            await Wait("selection.size===2 && $('move').hidden && $('weights').hidden && $('remove').hidden && $('selectedCount').textContent.includes('分开操作')");
+            await web.ExecuteScriptAsync("$('unselect').click();$('clear').click()");
+            await Wait("!$('results').inert && currentRows[0].word==='星河'");
             await web.ExecuteScriptAsync("mod('n')");
             await Wait("editing && actionOpen==='add'");
             await web.ExecuteScriptAsync("mod('m');press('F5')");
@@ -554,6 +673,7 @@ partial class MainWindow
             await web.ExecuteScriptAsync("$('results').querySelector('button').click()");
             await Wait("$('other').children.length===4 && expandedTitle()");
             var originalTheme=workspace.UiTheme;
+            if(UiTestRun.Capture)await web.ExecuteScriptAsync("$('books').scrollTop=0;$('query').blur()");
             foreach(var theme in WdmInfo.Themes){
                 if(!await workspace.TrySetUiThemeAsync(theme))throw new Exception("切换配色 "+theme);
                 await Wait($"document.documentElement.dataset.uiTheme==='{theme}' && !$('detail').hidden && $('other').children.length===4");
@@ -751,14 +871,19 @@ partial class MainWindow
             await web.ExecuteScriptAsync("act(98,{ctrlKey:true});$('next').click()");
             await Wait("page===1 && currentRows.length===10");
             await web.ExecuteScriptAsync("act(7,{shiftKey:true})");
-            await Wait("selection.size===10 && $('move').hidden");
-            await web.ExecuteScriptAsync("$('unselect').click()");
+            await Wait("selection.size===10 && !$('move').hidden");
+            await web.ExecuteScriptAsync("$('move').click()");
+            await Wait("editing && $('apply').disabled && $('failure').textContent.includes('新建分库')");
+            await web.ExecuteScriptAsync("press('Escape');$('unselect').click()");
             TestSideButton(1);
             await Wait("page===0 && phraseMode() && !restoring");
             TestSideButton(2);
             await Wait("page===1 && currentRows.length===10 && !restoring");
             await web.ExecuteScriptAsync("$('query').value='date';search()");
             await Wait("currentRows.length===2 && $('lookup').hidden && document.querySelectorAll('#results input').length===1");
+            await web.ExecuteScriptAsync("$('allRows').click();$('move').click();mod('s')");
+            await Wait("editing && !saving && $('apply').disabled && $('failure').innerText.includes('系统覆盖')");
+            await web.ExecuteScriptAsync("press('Escape');$('unselect').click()");
             await web.ExecuteScriptAsync("act(0)");
             await Wait("$('phraseInfo').textContent.includes('覆盖') && $('other').children.length===2");
             await Capture("phrase-detail");
@@ -766,7 +891,7 @@ partial class MainWindow
             await Wait("!restoring && $('query').value==='date' && $('detail').hidden");
             await web.ExecuteScriptAsync("side(4)");
             await Wait("!restoring && !$('detail').hidden && $('other').children.length===2");
-            await web.ExecuteScriptAsync("$('add').click();$('editCode').value='demo';$('phraseText').value='第一行\\n第二行';$('apply').click()");
+            await web.ExecuteScriptAsync("$('add').click();$('editCode').value='demo';$('phraseText').value='第一行\\n第二行';$('phraseText').dispatchEvent(new Event('input',{bubbles:true}));$('apply').click()");
             await Wait("!editing && currentRows.length===1 && currentRows[0].word==='第一行\\n第二行' && $('query').value==='demo'");
             await web.ExecuteScriptAsync("act(0);$('single-edit').click();$('phrasePosition').value=7;$('phraseEnabled').value='0';$('apply').click()");
             await Wait("!editing && currentRows[0]?.phrase?.position===7 && !currentRows[0].phrase.enabled");
@@ -780,7 +905,7 @@ partial class MainWindow
             await Wait("!pendingLibrary && !editing && !$('organizer').open && !$('results').inert && books[+scope]?.name==='工作短语' && currentRows.length===0");
             await web.ExecuteScriptAsync("$('add').click()");
             await Wait("editing && +$('destination').value===phraseLibrary().id");
-            await web.ExecuteScriptAsync("$('editCode').value='thanks';$('phraseText').value='感谢您的来信';$('phrasePosition').value=2;$('apply').click()");
+            await web.ExecuteScriptAsync("$('editCode').value='thanks';$('phraseText').value='感谢您的来信';$('phrasePosition').value=2;$('phraseText').dispatchEvent(new Event('input',{bubbles:true}));$('apply').click()");
             await Wait("!editing && !$('results').inert && currentRows[0]?.word==='感谢您的来信' && currentRows[0]?.book===phraseLibrary().id && prefs.phraseTarget===phraseLibrary().identity");
             await web.ExecuteScriptAsync("$('manageLibraries').click()");
             await Wait("$('organizer').open && +$('librarySource').value===phraseLibrary().id && schemaBox('english').disabled && schemaBox('pinyin').checked && schemaBox('shuangpin').checked");
@@ -795,6 +920,41 @@ partial class MainWindow
             await Wait("!pendingLibrary && !$('results').inert && books[+scope]?.name==='常用回复' && phraseLibrary().phraseSource.offSchemas.join()==='shuangpin'");
             await web.ExecuteScriptAsync("sourceRow('phraseUsers').click()");
             await Wait("scope==='phraseUsers' && !$('results').inert && currentRows.length===1");
+            // 全选覆盖两个库，第二页还含带分类和系统覆盖的记录。
+            await web.ExecuteScriptAsync("$('clear').click()");
+            await Wait("!$('results').inert && currentRows.length===100");
+            await web.ExecuteScriptAsync("$('allRows').click();$('selectMatches').click()");
+            await Wait("selection.size===110 && !$('move').hidden && !$('batch').hidden");
+            await web.ExecuteScriptAsync("$('move').click()");
+            await Wait("editing && $('apply').disabled && $('destination').options.length===3 && document.activeElement===$('destination')");
+            await web.ExecuteScriptAsync(@"
+                const pickMoveTarget=b=>{$('destination').value=b.id;$('destination').dispatchEvent(new Event('change'))};
+                pickMoveTarget(phraseMain())");
+            await Wait("buildChange().rows.length===1 && buildChange().rows[0].book===phraseLibrary().id");
+            await web.ExecuteScriptAsync("pickMoveTarget(phraseLibrary())");
+            await Wait("buildChange().rows.length===106 && $('fields').innerText.includes('2 条系统覆盖') && $('fields').innerText.includes('1 条带分类') && $('fields').innerText.includes('1 条已在目标库') && $('fields').innerText.includes('双拼') && $('apply').innerText.includes('106') && $('editor').scrollWidth<=$('editor').clientWidth");
+            await Capture("phrase-batch-move");
+            var phraseWindow=Size;
+            Size=MinimumSize;
+            await web.ExecuteScriptAsync(@"const phraseStyle=document.documentElement.style,phraseSize=phraseStyle.fontSize,
+                phraseTheme=document.documentElement.dataset.uiTheme;phraseStyle.fontSize='20px'");
+            foreach(var theme in WdmInfo.Themes){
+                await web.ExecuteScriptAsync($"WtmUI.theme(document.documentElement,'{theme}')");
+                await Wait($"document.documentElement.dataset.uiTheme==='{theme}' && $('editor').scrollWidth<=$('editor').clientWidth && $('fields').scrollWidth<=$('fields').clientWidth && $('apply').getBoundingClientRect().bottom<=innerHeight");
+                await Capture("phrase-move-narrow-"+theme);
+            }
+            await web.ExecuteScriptAsync("phraseStyle.fontSize=phraseSize;WtmUI.theme(document.documentElement,phraseTheme)");
+            Size=phraseWindow;
+            await web.ExecuteScriptAsync("press('Escape')");
+            await Wait("!editing && selection.size===110 && phraseLibrary().count===1");
+            await web.ExecuteScriptAsync("$('move').click();pickMoveTarget(phraseLibrary());mod('s')");
+            await Wait("!editing && !$('results').inert && !selection.size && phraseLibrary().count===107 && phraseMain().count===3 && $('notice').textContent.includes('已移动 106 条短语到「常用回复」') && currentRows.filter(r=>r.book===phraseMain().id).every(r=>fixedPhrase(r))");
+            await web.ExecuteScriptAsync("$('history').click()");
+            await Wait("!!$('backupId') && $('backupId').selectedOptions[0].text.includes('跨库移动 · 106 条')");
+            await web.ExecuteScriptAsync("$('apply').click()");
+            await Wait("!editing && !$('results').inert && phraseLibrary().count===1 && phraseMain().count===109");
+            await web.ExecuteScriptAsync("$('query').value='thanks';search()");
+            await Wait("!$('results').inert && currentRows.length===1 && currentRows[0].book===phraseLibrary().id");
             await web.ExecuteScriptAsync("act(0);$('single-move').click()");
             await Wait("editing && +$('destination').value===phraseMain().id");
             await web.ExecuteScriptAsync("$('apply').click()");
@@ -1017,7 +1177,7 @@ partial class MainWindow
             await Wait("!!$('backupId')");
             await web.ExecuteScriptAsync("$('apply').click()");
             await Wait("!editing && currentRows[0].weight==='8000'");
-            await web.ExecuteScriptAsync("$('add').click();$('editWord').value='星河';$('editCode').value='xing he';$('apply').click()");
+            await web.ExecuteScriptAsync("$('add').click();$('editWord').value='星河';$('editCode').value='xing he';$('editCode').dispatchEvent(new Event('input',{bubbles:true}));$('apply').click()");
             await Wait("$('failure').textContent.includes('同词同码')");
             await web.ExecuteScriptAsync("$('editWord').value='星辰';$('editCode').value='xing chen';$('editWeight').value='123';$('apply').click()");
             await Wait("!editing && books[0].count===9");
@@ -1192,8 +1352,16 @@ partial class MainWindow
                 await Wait("!changingDomain");
             }
             Size=MinimumSize;
-            await web.ExecuteScriptAsync("$('back').click();choose('all');tabFor('wubi86').click()");
-            await Wait("!changingDomain && domain.id==='wubi86' && !prefs.folders.length && !selection.size && !$('results').inert && currentRows.length===8 && books.find(b=>b.origin==='main').pendingCreation");
+            await web.ExecuteScriptAsync("$('back').click();choose('all');$('query').value='SpaceTools';setMatch(true);tabFor('wubi86').click()");
+            await Wait("!changingDomain && domain.id==='wubi86' && !prefs.folders.length && !selection.size && !$('results').inert && exact && $('query').value==='SpaceTools' && currentRows.length===2 && currentRows.every(r=>r.phrase) && books.find(b=>b.origin==='main').pendingCreation");
+            await web.ExecuteScriptAsync("setMatch(false);$('clear').click()");
+            await Wait("!$('results').inert && currentRows.filter(r=>!r.phrase).length===8 && currentRows.some(r=>r.phrase)");
+            await web.ExecuteScriptAsync("choose('shadow')");
+            await Wait("!$('results').inert && currentRows.length===1 && currentRows[0].code==='*'");
+            await web.ExecuteScriptAsync("act(0)");
+            await Wait("!$('detail').hidden && $('adjustmentInfo').textContent==='屏蔽整词' && !$('matches').textContent.includes('查询中') && $('codePeers').hidden");
+            await web.ExecuteScriptAsync("choose('all')");
+            await Wait("!$('results').inert && !recordMode()");
             await web.ExecuteScriptAsync("$('query').value='a';$('mode').lastElementChild.click()");
             await Wait("currentRows.length===2 && currentRows[0].word==='工'");
             await web.ExecuteScriptAsync("act(0)");
@@ -1211,7 +1379,7 @@ partial class MainWindow
             await web.ExecuteScriptAsync("$('manage').click();card(lit()).querySelector('.access').click()");
             await Wait("!organizationBusy() && lit().locked");
             await web.ExecuteScriptAsync("tabFor('english').click()");
-            await Wait("!changingDomain && domain.id==='english' && $('query').value==='' && !exact && currentRows.length===2");
+            await Wait("!changingDomain && domain.id==='english' && $('query').value==='' && !exact && !$('results').inert && currentRows.filter(r=>!r.phrase).length===2 && currentRows.some(r=>r.phrase)");
             await Capture("english");
             await web.ExecuteScriptAsync("$('query').value='OpenBook';search()");
             await Wait("!$('quick').hidden && $('quickCode').value==='openbook' && $('quickBook').options.length===1");
@@ -1268,12 +1436,12 @@ partial class MainWindow
             await Wait("!$('domainMenu').hidden && $('domainMenu').children.length+$('domainTabs').querySelectorAll('button[data-domain]').length===6 && fits()");
             await Capture("overflow");
             await web.ExecuteScriptAsync("document.querySelector('#domainMenu [data-domain=chaizi_xiaohe]').click()");
-            await Wait("!changingDomain && domain.id==='chaizi_xiaohe' && !!tabFor('chaizi_xiaohe') && currentRows.length===2 && currentRows[0].code==='bdsc' && books[1].thirdParty && !books[1].editable && !prefs.folders.length");
+            await Wait("!changingDomain && domain.id==='chaizi_xiaohe' && !!tabFor('chaizi_xiaohe') && currentRows.filter(r=>!r.phrase).length===2 && currentRows[0].code==='bdsc' && books[1].thirdParty && !books[1].editable && !prefs.folders.length");
             await web.ExecuteScriptAsync("act(0)");
             await Wait("!$('codePeers').hidden && $('other').children.length===2 && $('origin').textContent.includes('第三方')");
             await Capture("codetable");
             await web.ExecuteScriptAsync("$('moreDomains').click();document.querySelector('#domainMenu [data-domain=demo]').click()");
-            await Wait("!changingDomain && domain.id==='demo' && currentRows.length===1 && currentRows[0].code===';'");
+            await Wait("!changingDomain && domain.id==='demo' && currentRows.filter(r=>!r.phrase).length===1 && currentRows[0].code===';'");
             await web.ExecuteScriptAsync("$('query').value='：';$('add').click()");
             await Wait("$('editCode').value===';' && $('fields').textContent.includes('同码 1 条')");
             await web.ExecuteScriptAsync("$('apply').click()");
@@ -1350,22 +1518,23 @@ partial class MainWindow
             await Wait("!$('detail').hidden && $('weightFact').hidden && $('useCount').textContent==='5' && !!$('single-move') && !$('single-edit')");
             await Capture("temp-detail");
             await web.ExecuteScriptAsync("$('single-move').click()");
-            await Wait("editing && $('apply').disabled && $('destination').value===''");
+            await Wait("editing && !$('apply').disabled && books[buildChange().target].origin==='main' && !dirtyEditor() && document.activeElement===$('destination')");
+            await web.ExecuteScriptAsync("$('destination').value=books.find(b=>b.name==='随笔').id;$('destination').dispatchEvent(new Event('change'))");
             await web.ExecuteScriptAsync("$('cancel').click();$('allRows').click();$('maxUses').value='2';$('minIdle').value='10';$('minIdle').oninput()");
             await Wait("!$('results').inert && !selection.size && currentRows.length===2 && currentRows.every(r=>r.temp.idle>=10 && r.temp.uses<=2)");
             await web.ExecuteScriptAsync("act(0,{ctrlKey:true});$('selectMatches').click()");
             await Wait("selection.size===2 && $('weights').hidden");
             await web.ExecuteScriptAsync("$('move').click()");
-            await Wait("editing && $('apply').disabled && $('destination').value===''");
-            await web.ExecuteScriptAsync("$('destination').value=books.find(b=>b.name==='随笔').id;$('destination').onchange()");
-            await Wait("!$('apply').disabled && buildChange().action==='transferTemp'");
+            await Wait("editing && !$('apply').disabled && buildChange().action==='transferTemp' && books[buildChange().target].name==='随笔' && !dirtyEditor()");
             await Capture("temp-transfer");
             await web.ExecuteScriptAsync("$('apply').click()");
             await Wait("!editing && !loading && currentRows.length===0 && books.find(b=>b.canManageTemp)?.count===4");
             if(!File.ReadAllText(tempTarget).Contains("江上月\tjiang shang yue\t800"))throw new Exception("转移到指定分库失败");
             await web.ExecuteScriptAsync("$('resetTemp').click()");
             await Wait("currentRows.length===4 && !selection.size");
-            await web.ExecuteScriptAsync("act(0);$('single-delete').click()");
+            await web.ExecuteScriptAsync("act(0);$('single-move').click()");
+            await Wait("editing && !$('apply').disabled && books[buildChange().target].name==='随笔'");
+            await web.ExecuteScriptAsync("$('cancel').click();act(0);$('single-delete').click()");
             await Wait("editing && buildChange().action==='deleteTemp'");
             await web.ExecuteScriptAsync("$('apply').click()");
             await Wait("!editing && currentRows.length===3");
@@ -1444,6 +1613,7 @@ public sealed partial class DictionaryWorkspace
         Save("data/schemas/english.schema.toml","[schema]\nid='english'\nname='英文'\n[phrases]\nenabled=false\n[[dictionaries]]\nlabel='英文主词库'\npath='english/en.dict.yaml'\ndefault=true\n");
         Save("data/schemas/english/en.dict.yaml","Example\tExample\nDictionary\tDictionary\n");
         Save("data/wubi86/dicts/文学补充.dict.yaml","---\ncolumns: [code, text, weight]\n...\naawt\t工作\t1200\n");
+        Save("data/wubi86/shadow.dict.yaml","---\ncolumns: [code, text, action, position, cand_id]\n...\n*\t原点\tdelete\t\t\n");
         Save("data/pinyin_map.txt","U+971C: shuāng # 霜\nU+6708: yuè # 月\nU+57CE: chéng # 城\nU+884C: xíng,háng # 行\n");
         Save("data/pinyin/dicts.toml","[schemas.shuangpin]\noff=[\"旧稿\"]");
         Save("data/pinyin/user.dict.yaml","星河\txing he\t8000\n云海\tyun hai\t3000\n微光\twei guang\t5000\n远山\tyuan shan\t1200\n不好说\tbu hao shuo\t1000\n晨曦\tchen xi\t8600\n流萤\tliu ying\t600\n清风\tqing feng\t900\n");
@@ -1457,10 +1627,10 @@ public sealed partial class DictionaryWorkspace
         string SamplePhrase(int i){
             string text=i switch {
                 1=>longPhrase,2=>veryLong,3=>"明月松间照，清泉石上流。",
-                103=>"稍后回复",104=>"临时通知",105=>"本月日期",_=>"测试短语"+i
+                102 or 103=>"SpaceTools",104=>"临时通知",105=>"本月日期",_=>"测试短语"+i
             };
             int enabled=i is 103 or 104?0:1,overrides=i==105?1:0;
-            return $"test{i}\t{text}\t{i}\t0\t{enabled}\t\t{overrides}\n";
+            return $"test{i}\t{text}\t{i}\t0\t{enabled}\t{(i==101?"分类":"")}\t{overrides}\n";
         }
         Save("data/phrases.dict.yaml","# 短语\n---\ncolumns: [code, text, weight, position, enabled, category, overrides_system]\nwind: {kind: phrases, escape: true}\n...\nwind\t清风徐来\t2100\t2\t1\t\t0\ndate\t$Y年$M月$D日\t500\t1\t0\t\t1\nmail\t此致\\n敬礼\t800\t0\t1\t\t0\n"+
             string.Concat(Enumerable.Range(1,105).Select(SamplePhrase)));

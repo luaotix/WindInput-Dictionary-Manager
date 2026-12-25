@@ -50,7 +50,7 @@ public sealed class OverridePage
 
 public sealed partial class Catalog
 {
-    internal string UserRoot="",SchemaRoot="",InstalledSchemas="";
+    internal string UserRoot="",InstallRoot="",SchemaRoot="",InstalledSchemas="";
     internal readonly Dictionary<string,SystemPair> SystemFiles=new(StringComparer.OrdinalIgnoreCase);
 
     private void AddInstalled(string path,string label,string group,Dictionary<string,Book> seen)

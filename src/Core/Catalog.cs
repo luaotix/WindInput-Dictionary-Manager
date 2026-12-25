@@ -18,9 +18,25 @@ public sealed class Book
     public bool? enabled { get; }
     public int count => Entries.Count;
     internal readonly List<Entry> Entries = new();
+    private volatile Entry[]? codeIssues;
+    // 第一次浏览时只记下有问题的行。后续分页、查找和排序复用同一份词库快照。
+    internal Entry[] CodeIssues(CancellationToken token)
+    {
+        if(codeIssues!=null)return codeIssues;
+        var found=new List<Entry>();
+        foreach(var row in Entries){
+            if((row.line&1023)==0)token.ThrowIfCancellationRequested();
+            if(row.HasCodeIssue())found.Add(row);
+        }
+        return codeIssues=found.ToArray();
+    }
     internal readonly string PathName;
     internal byte[]? Original;
     internal int Skipped;
+    public bool unreadable=>Skipped<0;
+    public bool canManageRecords {get;internal set;}
+    internal int HeaderLines;
+    internal bool StandardColumns;
     internal int Word=0, Code=1, Weight=2;
     public bool canManageTemp {get;internal set;}
     public bool canEdit { get; private set; }
@@ -55,18 +71,22 @@ public sealed class Book
 
 public sealed class Entry
 {
-    public int book { get; }
+    internal readonly Book Source;
+    public int book=>Source.id;
+    public CodeInspection? inspection=>CodeInspection.Scan(Source,code);
+    public bool HasCodeIssue()=>CodeInspection.Scan(Source,code,false)!=null;
     public string word { get; }
     public string code { get; }
     public string weight { get; }
     public int line { get; }
     public TempUsage? temp {get;internal set;}
+    public CandidateAdjustment? adjustment {get;internal set;}
     public PhraseInfo? phrase { get; internal set; }
     internal readonly string Key;
     internal readonly int? NumericWeight;
-    internal Entry(int source, int number, string text, string spelling, string value)
+    internal Entry(Book source, int number, string text, string spelling, string value)
     {
-        book = source;
+        Source = source;
         line = number;
         word = text;
         code = spelling;
@@ -83,6 +103,8 @@ public sealed class Page
     public int page { get; internal set; }
     public List<int> sourceIds { get; } = new();
     public int located {get;internal set;}=-1;
+    public int pinned {get;internal set;}
+    public Entry? notice {get;internal set;}
     public int sources => sourceIds.Count;
     public List<Entry> rows { get; } = new();
 }
@@ -128,8 +150,9 @@ public sealed partial class Catalog
     private void Scan(string install, string user)
     {
         UserRoot=Path.GetFullPath(user);
+        InstallRoot=Path.GetFullPath(install);
         SchemaRoot=Path.Combine(UserRoot,"schemas");
-        InstalledSchemas=Path.GetFullPath(Path.Combine(install,"data","schemas"));
+        InstalledSchemas=Path.Combine(InstallRoot,"data","schemas");
         var personal = Path.Combine(user, "data", Scheme);
         var builtIn = Path.Combine(install, "data", "schemas", Scheme);
         var localExt = Path.Combine(user, "schemas", Scheme, "ext");
@@ -163,6 +186,7 @@ public sealed partial class Catalog
         var temp = Path.Combine(personal, "temp.dict.yaml");
         if (File.Exists(temp)) Add(temp, "临时词库", "temp");
         ScanPhrases(install,user,active);
+        ScanRecords(personal);
     }
     private void ScanPinyin(string builtIn,string localExt,TomlTable? schema)
     {
@@ -236,7 +260,6 @@ public sealed partial class Catalog
             int skipped = Read((Stream?)snapshot??file, book);
             book.Skipped=skipped;
             if(group=="temp"){
-                LoadUsage(book);
                 try{CheckTempFile(book);}
                 catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){book.canManageTemp=false;}
                 if(!book.canManageTemp)Warnings.Add("临时词库格式或文件权限不支持修改，仅供查看。");
@@ -254,13 +277,14 @@ public sealed partial class Catalog
         }
     }
 
-    private static int Read(Stream stream, Book book,Action<string,string,string>? frequency=null)
+    private static int Read(Stream stream, Book book)
     {
         // 允许 UTF-8 文件头，但不能因发现其他编码的 BOM 就切换解码器。
         using var reader = new StreamReader(stream,new UTF8Encoding(true,true),detectEncodingFromByteOrderMarks:false);
         var columns = new List<string>();
         int word=0, code=1, weight=2, number=0, skipped=0, count=-1,created=-1,last=-1;
-        bool safeTemp=false;
+        bool safeTemp=false,records=book.group is "freq" or "shadow";
+        int action=-1,position=-1,candidate=-1;
         bool header=false, block=false, data=false, declared=false;
         string? raw;
         while ((raw = reader.ReadLine()) != null)
@@ -297,7 +321,15 @@ public sealed partial class Catalog
                     safeTemp=book.group=="temp" && columns.Count==5 && weight>=0 && count>=0 && created>=0;
                     if (word<0 || code<0) throw new InvalidDataException();
                 }
-                if(frequency!=null&&last<0)throw new InvalidDataException();
+                if(records){
+                    book.HeaderLines=number;
+                    book.StandardColumns=string.Join(",",columns)==(book.group=="freq"?"code,text,count,last_used":"code,text,action,position,cand_id");
+                    action=columns.IndexOf("action");
+                    position=columns.IndexOf("position");
+                    candidate=columns.IndexOf("cand_id");
+                    if(!header||line!="..."||(book.group=="freq"?last<0||count<0:action<0))
+                        throw new InvalidDataException();
+                }
                 data=true;
                 if (line=="...") continue;
             }
@@ -307,11 +339,26 @@ public sealed partial class Catalog
                 if (!string.IsNullOrWhiteSpace(raw) && !raw.TrimStart().StartsWith("#")) skipped++;
                 continue;
             }
-            if(frequency!=null){
-                if(last<parts.Length)frequency(parts[word],parts[code],parts[last]);
+            if(records){
+                string FieldAt(int index)=>index>=0&&index<parts.Length?parts[index]:"";
+                if(parts.Length!=columns.Count||parts[code].Length==0){skipped++;continue;}
+                var record=new Entry(book,number,PhraseInfo.Decode(parts[word]),PhraseInfo.Decode(parts[code]),"");
+                if(string.IsNullOrWhiteSpace(record.code)||record.code.Any(char.IsControl)){skipped++;continue;}
+                if(book.group=="freq"){
+                    if(!int.TryParse(FieldAt(count),out var uses)||uses<0||!TempUsage.Timestamp(FieldAt(last),out var time)){
+                        skipped++;continue;
+                    }
+                    record.temp=new TempUsage(uses,0){lastUsed=time};
+                }else{
+                    if(FieldAt(action) is not ("pin" or "delete")||FieldAt(action)=="delete"&&FieldAt(position)!=""||
+                       FieldAt(action)=="pin"&&(parts[code]=="*"||!int.TryParse(FieldAt(position),out int pos)||pos<0||pos==int.MaxValue))
+                    {skipped++;continue;}
+                    record.adjustment=new CandidateAdjustment(FieldAt(action),FieldAt(position),PhraseInfo.Decode(FieldAt(candidate)));
+                }
+                book.Entries.Add(record);
                 continue;
             }
-            var e=new Entry(book.id,number,parts[word],parts[code],weight>=0 && weight<parts.Length ? parts[weight] : "");
+            var e=new Entry(book,number,parts[word],parts[code],weight>=0 && weight<parts.Length ? parts[weight] : "");
             if(book.group=="temp"){
                 if(count>=0&&created>=0&&parts.Length==columns.Count&&parts[code].Length>0&&
                     int.TryParse(parts[count],out int uses)&&uses>=0&&TempUsage.Timestamp(parts[created],out long seconds))
@@ -321,7 +368,7 @@ public sealed partial class Catalog
             }
             book.Entries.Add(e);
         }
-        if (header && !data) throw new InvalidDataException();
+        if ((header||records) && !data) throw new InvalidDataException();
         book.canManageTemp=safeTemp && skipped==0;
         book.Word=word;
         book.Code=code;
@@ -335,7 +382,7 @@ public sealed partial class Catalog
     {
         if(rows.Length>Page.Size)throw new InvalidDataException("预览条数超限。");
         return rows.Select(row=>{
-            var entries=Books[row.book].Entries;
+            var entries=Source(row.book).Entries;
             int lo=0,hi=entries.Count-1;
             while(lo<=hi){
                 int mid=lo+(hi-lo)/2;
@@ -347,11 +394,14 @@ public sealed partial class Catalog
         }).ToArray();
     }
 
+    public CodeInspection? InspectCode(int book,string code)=>CodeInspection.Scan(Source(book),code);
+
     public Page Search(string scope, string query, bool exact, int page, CancellationToken token = default, bool wordOnly = false, bool allEditable = false,
-        int[]? include=null, Func<Entry,bool>? filter=null, string sort="", bool descending=false, int from=-1, int to=-1,int? maxUses=null,int? minIdle=null,Entry? focus=null)
+        int[]? include=null, Func<Entry,bool>? filter=null, string sort="", bool descending=false, int from=-1, int to=-1,int? maxUses=null,int? minIdle=null,Entry? focus=null,CodeNotices? notices=null)
     {
+        bool records=scope is "freq" or "shadow";
         bool tempScope=scope=="temp" || Books.Any(b=>b.group=="temp"&&scope==b.id.ToString());
-        bool Selectable(Book b)=>tempScope?b.canManageTemp:b.editable;
+        bool Selectable(Book b)=>records?b.canManageRecords:tempScope?b.canManageTemp:b.editable;
         if(tempScope&&(maxUses.HasValue||minIdle.HasValue)){
             var original=filter;
             filter=e=>e.temp!=null&&(!maxUses.HasValue||e.temp.uses<=maxUses.Value)&&
@@ -360,6 +410,13 @@ public sealed partial class Catalog
         var result = new Page { page = Math.Max(0, Math.Min(page, int.MaxValue/Page.Size)) };
         var q = wordOnly ? query : query.Trim();
         var key = q.Replace(" ", "");
+        bool Matches(Entry e){
+            if(filter!=null&&!filter(e))return false;
+            if(q.Length==0)return true;
+            bool word=exact?string.Equals(e.word,q,Scheme=="english"&&!e.Source.isPhrase?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal)
+                :e.word.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;
+            return word||!wordOnly&&(exact?string.Equals(e.Key,key,StringComparison.OrdinalIgnoreCase):e.Key.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0);
+        }
         bool range=from>=0 && to>=from;
         int skip = range?from:result.page * Page.Size;
         int limit=allEditable || range ? 100000 : Page.Size;
@@ -368,7 +425,7 @@ public sealed partial class Catalog
             ? string.Join("|",scope,sort,descending,exact,wordOnly,include==null?"*":string.Join(",",include),q) : null;
         void Take(Entry e,int index)
         {
-            if (index<skip || range && (index>to || !Selectable(Books[e.book])))return;
+            if (index<skip || range && (index>to || !Selectable(Source(e.book))))return;
             if (range)result.total++;
             if (result.rows.Count<limit)result.rows.Add(e);
         }
@@ -383,20 +440,44 @@ public sealed partial class Catalog
             for(int i=skip;i<rows.Count && (range?i<=to:i-skip<limit);i++)Take(rows[i],i);
         }
         var previous=lastSort;
-        if(cacheKey!=null && previous?.Key==cacheKey){
+        if(cacheKey!=null && previous?.Key==cacheKey && previous.Notices==notices){
             result.sourceIds.AddRange(previous.Sources);
+            result.pinned=previous.Pinned;
+            if(result.pinned>0)result.notice=previous.Rows[0];
             Window(previous.Rows);
             return result;
         }
+        var sources=(records?Tables:Books).Where(b=>(!records||b.group==scope)&&(!allEditable||Selectable(b))&&
+            (include!=null?include.Contains(b.id):scope switch {
+                "all"=>true,
+                "words"=>!b.isPhrase,
+                _=>scope==b.group||scope==b.id.ToString()
+            })).ToArray();
+        // 在分页和 Shift 选区之前置顶，同一组内仍沿用用户选择的排序。普通查询和写入保持文件顺序。
+        var pins=new List<Entry>();
+        if(notices!=null){
+            foreach(var b in sources){
+                token.ThrowIfCancellationRequested();
+                foreach(var e in b.CodeIssues(token))
+                    if(notices.Show(e)&&Matches(e))pins.Add(e);
+            }
+        }
+        if(pins.Count>0&&ordered!=null)Order(pins,sort,descending,token);
+        var pinned=new HashSet<Entry>(pins);
+        var pinnedBooks=new HashSet<int>(pins.Select(e=>e.book));
+        result.pinned=pins.Count;
+        result.notice=pins.FirstOrDefault();
         int matched=0;
-        foreach (var b in Books)
+        if(ordered==null)foreach(var e in pins){
+            if(e==focus)result.located=matched;
+            Take(e,matched++);
+        }
+        foreach (var b in sources)
         {
             token.ThrowIfCancellationRequested();
-            if (scope=="all" && include==null && b.isPhrase)continue;
-            if (allEditable && !Selectable(b)) continue;
-            if (include!=null ? !include.Contains(b.id) : scope!="all" && scope!=b.group && scope!=b.id.ToString()) continue;
             var before=matched;
-            if (q.Length==0 && filter==null)
+            bool hasPins=pinnedBooks.Contains(b.id);
+            if (q.Length==0 && filter==null && !hasPins)
             {
                 if(ordered==null&&focus?.book==b.id){
                     var index=b.Entries.IndexOf(focus);
@@ -410,11 +491,7 @@ public sealed partial class Catalog
             else foreach (var e in b.Entries)
             {
                 if ((e.line & 1023)==0) token.ThrowIfCancellationRequested();
-                if (filter!=null && !filter(e)) continue;
-                bool match = q.Length==0 || (exact ? string.Equals(e.word,q,Scheme=="english"&&!b.isPhrase?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal) : e.word.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0);
-                if (!match && !wordOnly)
-                    match = exact ? string.Equals(e.Key,key,StringComparison.OrdinalIgnoreCase) : e.Key.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0;
-                if(!match)continue;
+                if(hasPins&&pinned.Contains(e)||!Matches(e))continue;
                 if(ordered!=null)ordered.Add(e);
                 else {
                     if(e==focus)result.located=matched;
@@ -422,12 +499,13 @@ public sealed partial class Catalog
                 }
                 matched++;
             }
-            if (matched>before) result.sourceIds.Add(b.id);
+            if (hasPins||matched>before) result.sourceIds.Add(b.id);
         }
         if(ordered!=null)
         {
             Order(ordered,sort,descending,token);
-            if(cacheKey!=null)lastSort=new SortedResult(cacheKey,ordered,result.sourceIds.ToArray());
+            if(pins.Count!=0)ordered.InsertRange(0,pins);
+            if(cacheKey!=null)lastSort=new SortedResult(cacheKey,ordered,result.sourceIds.ToArray(),notices,pins.Count);
             Window(ordered);
         }
         else if(!range){
@@ -435,7 +513,7 @@ public sealed partial class Catalog
             // 顺序浏览不建立全库索引。仅当定位到另一页或页数减少时重新取页。
             int target=result.located>=0?result.located/Page.Size:Math.Max(0,(matched-1)/Page.Size);
             if(!allEditable&&(result.located>=0?result.page!=target:result.page>target)){
-                var adjusted=Search(scope,query,exact,target,token,wordOnly,include:include,filter:filter);
+                var adjusted=Search(scope,query,exact,target,token,wordOnly,include:include,filter:filter,notices:notices);
                 adjusted.located=result.located;
                 return adjusted;
             }

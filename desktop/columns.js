@@ -1,16 +1,19 @@
 // 列顺序只控制位置，列宽按字段保存。短语多显示一个字段，普通词库保留它的位置。
 const defaultWidths={word:26,code:32,weight:15,book:27,status:14};
 const tempWidths={word:23,code:25,uses:11,lastUsed:25,idle:16};
-const orderKey=()=>tempMode()?'tempOrder':'columnOrder';
-const widthsKey=()=>tempMode()?'tempWidths':'widths';
+const shadowWidths={word:32,code:32,action:20,position:16};
+const specialColumns=()=>recordMode()?scope:tempMode()?'temp':'';
+const orderKey=()=>(specialColumns()||'column')+'Order';
+const widthsKey=()=>specialColumns()?specialColumns()+'Widths':'widths';
+const layoutWidths=()=>scope==='shadow'?shadowWidths:specialColumns()?tempWidths:defaultWidths;
 const defaultColumns=Object.keys(defaultWidths);
 const columnHeader=$('columnHeader'),labels=columnHeader.querySelector('.labels');
 const headers=Object.fromEntries([...labels.querySelectorAll('[data-col]')].map(el=>[el.dataset.col,el]));
 let resultColumns=[],columnDrag=null;
 
 function columnOrder(saved){
-  if(tempMode()){
-    const keys=Object.keys(tempWidths);
+  if(specialColumns()){
+    const keys=Object.keys(layoutWidths());
     return Array.isArray(saved)&&keys.length===saved.length&&keys.every(k=>saved.includes(k))?saved:keys;
   }
   // 旧版只存前三列，所属词库和状态在末尾。
@@ -22,7 +25,7 @@ function columnOrder(saved){
 function columnWidths(saved){
   // 旧版四列百分比换算成相对默认宽度的倍数。仅拖动时才写回。
   const factors={};
-  const widths=tempMode()?tempWidths:defaultWidths;
+  const widths=layoutWidths();
   for(const [index,key] of Object.keys(widths).entries()){
     const factor=Array.isArray(saved)?saved[index]/widths[key]:saved?.[key];
     factors[key]=Number.isFinite(factor)&&factor>0?factor:1;
@@ -40,8 +43,8 @@ function columnPlan(view,row,keys,factors){
   const inset=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+gap*(keys.length-1);
   const compact=width<=530;
   const em=compact?Math.min(unit,width*.042):unit;
-  const widths=keys.includes('uses')?tempWidths:defaultWidths;
-  const minimum={uses:3.7*em,lastUsed:10.4*em,idle:5.6*em,word:3.2*em,code:3.2*em,weight:(compact?3.6:4.5)*em,
+  const widths=keys.includes('action')?shadowWidths:keys.includes('uses')?tempWidths:defaultWidths;
+  const minimum={action:Math.max(5.2*unit,6*em),position:4*em,uses:3.7*em,lastUsed:10.4*em,idle:5.6*em,word:3.2*em,code:3.2*em,weight:(compact?3.6:4.5)*em,
     book:(keys.includes('status')?3.7:5.2)*em,status:4.6*em};
   // 先算未手动调整的基准宽度，窄窗只为达到下限的列预留空间。
   let space=width-inset,remaining=keys.slice();
@@ -73,7 +76,7 @@ function sizeColumns(factors=columnWidths(prefs[widthsKey()])){
 function layoutColumns(phrases=$('tablebox').classList.contains('phraseTable')){
   columnDrag?.cancel();
   const next=visibleColumns(columnOrder(prefs[orderKey()]),phrases);
-  const changedMode=resultColumns.includes('uses')!==tempMode()||$('tablebox').classList.contains('phraseTable')!==phrases;
+  const changedMode=resultColumns.length!==next.length||resultColumns.some(k=>!next.includes(k));
   $('tablebox').classList.toggle('phraseTable',phrases);
   for(const [key,cell] of Object.entries(headers))cell.hidden=!next.includes(key);
   if(next.join()!==resultColumns.join()){

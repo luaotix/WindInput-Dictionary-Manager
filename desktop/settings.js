@@ -64,9 +64,9 @@ function renderListPreview(d){
     domain.id==='wubi86'?[['工','a'],['中','khk']]:
     domain.table?[['示例一','abc'],['示例二','def']]:[['清风','qing feng'],['远山','yuan shan']];
   preview.replaceChildren(...[
-    {word:phrases?'短语':'词条',code:'编码',weight:'权重',book:phrases?'来源':'所属词库',status:'状态',uses:'次数',lastUsed:'最近使用',idle:'闲置天数'},
-    {word:examples[0][0],code:examples[0][1],weight:'1000',book:phrases?'默认库':'主词库',status:'',uses:'3',lastUsed:'2026-01-08 09:10',idle:'0'},
-    {word:examples[1][0],code:examples[1][1],weight:'680',book:phrases?'常用回复':'补充词库',status:'停用',uses:'1',lastUsed:'2026-01-06 08:30',idle:'2'}
+    {word:phrases?'短语':'词条',code:'编码',weight:'权重',book:phrases?'来源':'所属词库',status:'状态',uses:'次数',lastUsed:'最近使用',idle:'闲置天数',action:'调整方式',position:'位置'},
+    {word:examples[0][0],code:examples[0][1],weight:'1000',book:phrases?'默认库':'主词库',status:'',uses:'3',lastUsed:'2026-01-08 09:10',idle:'0',action:'置顶',position:'1'},
+    {word:examples[1][0],code:examples[1][1],weight:'680',book:phrases?'常用回复':'补充词库',status:'停用',uses:'1',lastUsed:'2026-01-06 08:30',idle:'2',action:'屏蔽此编码',position:'—'}
   ].map(values=>{
     const row=node('div');
     for(const key of keys){
@@ -85,8 +85,8 @@ function previewSettings(d){
   paintStartup(d.startup);
   $('lowercaseEnglishCode').checked=d.lowercaseEnglishCode;
   $('englishCodeExample').textContent='自动出码示例　OpenBook → '+(d.lowercaseEnglishCode?'openbook':'OpenBook');
-  $('resetWidths').disabled=d.resetWidths||!(prefs.widths||prefs.tempWidths);
-  $('resetColumns').disabled=d.resetColumns||!(prefs.columnOrder||prefs.tempOrder);
+  $('resetWidths').disabled=d.resetWidths||!(prefs.widths||prefs.tempWidths||prefs.freqWidths||prefs.shadowWidths);
+  $('resetColumns').disabled=d.resetColumns||!(prefs.columnOrder||prefs.tempOrder||prefs.freqOrder||prefs.shadowOrder);
   renderListPreview(d);
   updateSettingsStatus();
 }
@@ -179,7 +179,7 @@ async function saveSettings(after){
   const focus=document.activeElement;
   savingOptions=true;
   $('preferences').inert=$('sidebar').inert=true;
-  updateSettingsStatus('正在保存…');
+  updateSettingsStatus('正在保存……');
   let failure,result;
   try{
     await settingsDraft.save(async()=>{result=await send('settings',changes);return result===true||typeof result?.note==='string'});
@@ -202,8 +202,8 @@ async function saveSettings(after){
   if(changes.shortcuts){bindings={...shortcuts};syncKeyHints()}
   if(changes.listChanges){
     if(changes.listChanges.density)prefs.density=values.density;
-    if(values.resetWidths){delete prefs.widths;delete prefs.tempWidths}
-    if(values.resetColumns){delete prefs.columnOrder;delete prefs.tempOrder}
+    if(values.resetWidths){delete prefs.widths;delete prefs.tempWidths;delete prefs.freqWidths;delete prefs.shadowWidths}
+    if(values.resetColumns){delete prefs.columnOrder;delete prefs.tempOrder;delete prefs.freqOrder;delete prefs.shadowOrder}
     appearance();
   }
   if(Object.hasOwn(changes,'lowercaseEnglishCode')&&domain.id==='english'){
@@ -259,6 +259,24 @@ $('exitSave').onclick=()=>{
 function operationBusy(){
   return !!(savingOptions||changingPaths||changingDomain||quickSaving||saving||clearingCache||clearingBackups||
     pendingOrg||pendingLibrary||pendingOverride);
+}
+// 嵌入时只隐藏工作区。编辑中的内容要保留在用户看得到的地方。
+function canHideWorkspace(){
+  if($('compatibility').open)return !changingPaths;
+  if(operationBusy()||document.querySelector('dialog[open]')||pendingExit)return false;
+  if(dirtyEditor()){
+    const failure=editorFailure();
+    failure.dataset.state='warn';
+    failure.textContent='切换页面前，请先保存或取消当前编辑。';
+    failure.scrollIntoView({block:'nearest'});
+    return false;
+  }
+  if(settingsDraft&&(dirtySettings()||pathsEdited())){
+    updateSettingsStatus('切换页面前，请先保存或取消当前设置。','warn');
+    return false;
+  }
+  saveWorkspace();
+  return true;
 }
 function guardWindowClose(){
   // 版本对话框是模态的，不能在它背后的设置页再要求一次确认。

@@ -16,6 +16,7 @@ static partial class Tests
         const string words="data/pinyin/user.dict.yaml";
         const string original="星海\txing hai\t5\n";
         Save(user,words,original);
+        Save(install,"data/pinyin/freq.table.yaml","---\ncolumns: [code,text,count,last_used]\n...\nstar\t星\t1\t123456\n");
         Save(user,"data/pinyin/temp.dict.yaml","---\ncolumns: [text,code,weight,count,created_at]\n...\n星\tstar\t1\t1\t123456\n");
         Save(user,"data/schemas/样本.dict.yaml",original);
         Save(install,"data/schemas/样本.dict.yaml",original);
@@ -38,6 +39,9 @@ static partial class Tests
             Check(process.ExitCode==0&&(File.GetAttributes(data)&FileAttributes.ReparsePoint)!=0,"未建立隔离目录连接。"+process.ExitCode+" "+error);
         }
         try{
+            var outside=Catalog.Load(install,install);
+            ExpectFailure<IOException>(()=>outside.ExportRecords("freq",Path.Combine(data,"pinyin/test.yaml")),"目录链接");
+            Check(!File.Exists(Path.Combine(target,"pinyin/test.yaml")),"导出不能通过父目录连接写入");
             var add=new Change{action="add",target=main.id,word="新词",code="xin ci",weight="3"};
             ExpectFailure<IOException>(()=>store.Save(snapshot,add),"目录含重定向");
             ExpectFailure<IOException>(()=>store.Save(snapshot,new Change{action="createBook",name="测试"}),"分库目录异常");

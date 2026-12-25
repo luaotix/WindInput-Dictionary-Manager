@@ -5,7 +5,7 @@ const pickedBooks=new Set();
 const customGroup=id=>prefs.folders.some(f=>f.id===id);
 const assignable=b=>['main','sub','localExt'].includes(b.origin);
 const copyNote=b=>b.duplicateFiles.length?'已合并 '+b.duplicateFiles.length+' 份相同副本':'';
-const bookCaption=b=>[b.name,b.file,b.hasOverride?'用户覆盖生效，内置版本未加载':'',copyNote(b),b.locked?'已设为只读':b.canManageTemp?'可转移、删除':!b.canEdit?'只读':'',b.enabled===false?'已停用':''].filter(Boolean).join(' · ');
+const bookCaption=b=>[b.name,b.file,b.hasOverride?'用户覆盖生效，内置版本未加载':'',copyNote(b),b.locked?'已设为只读':b.canManageTemp?'可转移、删除':!b.canEdit&&!b.canManageRecords?'只读':'',b.enabled===false?'已停用':''].filter(Boolean).join(' · ');
 let pendingOrg=null,orgTimer;
 const organizationBusy=()=>!!pendingOrg||$('organizer').open||$('dataDialog').open||$('editExit').open;
 function normalizeOrganization(p){
@@ -23,18 +23,22 @@ function normalizeOrganization(p){
 }
 function applyOrganization(){
   fixedGroups.system=domain.table?'方案词库':'系统词库';
-  groups={all:'全部'+domain.label+'词库',...Object.fromEntries(prefs.folders.map(f=>[f.id,f.label])),pending:'未分类',...fixedGroups};
-  folds=Object.fromEntries(Object.keys(groups).map(id=>[id,prefs.folds[id]??!['system','temp'].includes(id)]));
+  groups={all:'全部词库',...Object.fromEntries(prefs.folders.map(f=>[f.id,f.label])),pending:'未分类',...fixedGroups};
+  folds=Object.fromEntries([...Object.keys(groups),'users','other'].map(id=>[id,prefs.folds[id]??id!=='system']));
   for(const b of books){
     b.locked=b.group==='user'&&prefs.locked.some(x=>x.toLowerCase()===b.identity.toLowerCase());
     b.editable=b.canEdit&&!b.locked;
   }
-  if(!groups[scope]&&!isPhraseBranch(scope)&&!books[+scope])scope='all';
+  if(!groups[scope]&&!isPhraseBranch(scope)&&!recordMode()&&!books[+scope]||scope==='pending'&&!hasPending(books,prefs))scope='all';
+}
+function hasPending(list,p){
+  return list.some(b=>assignable(b)&&!p.folders.some(f=>f.id===p.categories[b.identity]));
 }
 function orderedBooks(){
   const rank=new Map(prefs.order.map((key,i)=>[key,i])),ids=Object.keys(groups);
   const position=b=>rank.get(b.identity)??(rank.size+b.id);
-  return [...books].sort((a,b)=>ids.indexOf(category(a))-ids.indexOf(category(b))||position(a)-position(b));
+  return [...books].sort((a,b)=>ids.indexOf(category(a))-ids.indexOf(category(b))||
+    (a.isPhrase&&b.isPhrase?Number(a.isSystem)-Number(b.isSystem):0)||position(a)-position(b));
 }
 function folderDot(id,off=false){
   const dot=node('i',null,'dot '+(off?'off':id));
@@ -49,12 +53,12 @@ function orgNote(text,state='ok'){
   $('orgStatus').hidden=false;
   orgTimer=setTimeout(()=>$('orgStatus').hidden=true,3200);
 }
-function commitOrganization(change,message){
+function commitOrganization(change,message,orderOnly=false){
   if(pendingOrg||editing||loading||quickSaving||changingPaths)return;
   const next=structuredClone(prefs);
   change(next);
   const ticket=++requestId;
-  pendingOrg={ticket,next,message};
+  pendingOrg={ticket,next,message,orderOnly};
   document.body.inert=true;
   post('options',{ticket,revision,options:JSON.stringify(next)});
 }
@@ -68,14 +72,14 @@ function organizationMessage(m){
       applyOrganization();
       appearance();
       navigation();
-      document.querySelectorAll('[data-scope]').forEach(el=>el.classList.toggle('active',el.dataset.scope===scope));
+      markScope();
       if(settingsDraft)renderListPreview(settingsDraft.value);
     }
     orgNote(m.optionsError,'error');return true;
   }
   if(!pendingOrg||pendingOrg.ticket!==m.ticket)return true;
   document.body.inert=false;
-  const {next,message}=pendingOrg;
+  const {next,message,orderOnly}=pendingOrg;
   pendingOrg=null;
   if(m.optionsError){
     if($('organizer').open)$('organizerError').textContent=m.optionsError;
@@ -88,6 +92,13 @@ function organizationMessage(m){
   const top=inSettings?hiddenTop:pageTop(view);
   prefs=next;
   applyOrganization();
+  // 只调整短语库显示位置，保留当前详情、滚动位置和跨页勾选。
+  if(orderOnly&&!$('results').inert){
+    navigation();
+    markScope();
+    orgNote(message);
+    return true;
+  }
   resetSelection();pickedBooks.clear();clearSlice();resetNavigation();
   comparison++;report=null;
   navigation();
@@ -165,7 +176,7 @@ function editGroup(id){
     }
     commitOrganization(p=>{
       if(folder)Object.assign(p.folders.find(f=>f.id===id),{label,color});
-      else p.folders.push({id:'g-'+crypto.randomUUID(),label,color});
+      else {p.folders.push({id:'g-'+crypto.randomUUID(),label,color});p.folds.users=true}
     },folder?'已更新分类':'已创建「'+label+'」');
   });
   if(!body)return;
@@ -248,7 +259,7 @@ function bookOptions(b){
   }
   (select||$('organizerSave')).focus();
 }
-$('sideCreate').onclick=$('newFolder').onclick=()=>editGroup();
+$('newFolder').onclick=()=>editGroup();
 function manageSelection(){
   const total=books.filter(assignable).length;
   $('pickAll').disabled=!total;
@@ -290,7 +301,7 @@ function renderManagement(){
   for(const [id,label] of Object.entries(groups)){
     if(id==='all'||id==='phrase')continue;
     const subset=dictionaries.filter(b=>category(b)===id);
-    if(!subset.length&&!customGroup(id)&&id!=='pending')continue;
+    if(!subset.length&&!customGroup(id))continue;
     const head=node('div',null,'bookGroup'),handle=grip('拖动调整分类顺序');
     if(prefs.folders.some(f=>f.id===id))head.append(handle);
     head.append(folderDot(id),node('strong',label),node('small',String(subset.length)));
@@ -311,7 +322,7 @@ function renderManagement(){
       const title=node('button',null,'bookTitle');
       title.append(node('b',b.name),node('small',b.pendingCreation?'首次加词时创建':b.file+(b.duplicateFiles.length?' · '+copyNote(b):'')));
       title.title=bookCaption(b);
-      title.onclick=()=>{$('query').value='';choose(String(b.id))};
+      title.onclick=()=>choose(String(b.id));
       first.append(title);
       const kind={main:'用户主库',sub:'用户分库',system:'系统基础',builtIn:'内置扩展',localExt:'用户扩展',temp:'自动学习'}[b.origin];
       const type=node('span',b.thirdParty?'第三方码表':b.hasOverride?'用户覆盖':kind+(b.enabled===false?' · 停用':''));
@@ -343,7 +354,7 @@ function bindGroup(row,id,handle){
 function bindBook(line,b,handle){
   line.dataset.organizeBook=b.id;
   line.oncontextmenu=e=>{e.preventDefault();editBook(b)};
-  if(!b.isPhrase)attachDrag(handle,line,{book:b});
+  attachDrag(handle,line,{book:b});
 }
 function dropPlan(source,target,after){
   const other=books[target.dataset.organizeBook],folder=other?category(other):target.dataset.folder;
@@ -357,7 +368,8 @@ function dropPlan(source,target,after){
     }};
   }
   const b=source.book;
-  if(!b||b===other||!folder||folder==='phrase')return;
+  if(!b||b===other||!folder)return;
+  if(b.isPhrase&&(!other?.isPhrase||b.isSystem!==other.isSystem))return;
   if(assignable(b)?!(customGroup(folder)||folder==='pending'):folder!==category(b))return;
   const items=orderedBooks().filter(x=>x!==b&&category(x)===folder);
   const before=other?(after?items[items.indexOf(other)+1]:other):null;
@@ -369,7 +381,7 @@ function attachDrag(handle,line,source){
   handle.onpointerdown=e=>{
     if(e.button!==0||organizationBusy()||editing||quickSaving||loading)return;
     const startX=e.clientX,startY=e.clientY;
-    let active=false,marked,plan,frame,x=startX,y=startY;
+    let active=false,cancelled=false,marked,plan,frame,x=startX,y=startY;
     const clear=()=>{if(marked)delete marked.dataset.drop;marked=null;plan=null};
     const draw=()=>{
       clear();
@@ -396,7 +408,7 @@ function attachDrag(handle,line,source){
     };
     const tick=()=>{draw();frame=requestAnimationFrame(tick)};
     const move=ev=>{
-      if(ev.pointerId!==e.pointerId)return;
+      if(cancelled||ev.pointerId!==e.pointerId)return;
       x=ev.clientX;y=ev.clientY;
       if(active||Math.hypot(x-startX,y-startY)<5)return;
       active=true;
@@ -406,6 +418,12 @@ function attachDrag(handle,line,source){
       tick();
     };
     const suppress=ev=>{ev.preventDefault();ev.stopImmediatePropagation()};
+    const stopDrawing=()=>{
+      cancelAnimationFrame(frame);
+      line.classList.remove('dragging');
+      document.body.classList.remove('sortingBooks');
+      clear();
+    };
     const finish=ev=>{
       if(ev.pointerId!=null&&ev.pointerId!==e.pointerId)return;
       window.removeEventListener('pointermove',move,true);
@@ -414,21 +432,26 @@ function attachDrag(handle,line,source){
       window.removeEventListener('blur',finish);
       window.removeEventListener('keydown',escape,true);
       if(!active)return;
-      cancelAnimationFrame(frame);
-      line.classList.remove('dragging');
-      document.body.classList.remove('sortingBooks');
+      stopDrawing();
       if(ev.type==='pointerup'){
-        x=ev.clientX;y=ev.clientY;draw();
         window.addEventListener('click',suppress,true);
         setTimeout(()=>window.removeEventListener('click',suppress,true),0);
+        if(cancelled)return;
+        x=ev.clientX;y=ev.clientY;draw();
         if(plan){
-          const apply=plan.apply,commit=()=>commitOrganization(apply,'已更新词库排列');
+          const apply=plan.apply,commit=()=>commitOrganization(apply,'已更新词库排列',source.book?.isPhrase);
           if(!guardSettings(commit,'organize'))commit();
         }
       }
       clear();
     };
-    const escape=ev=>{if(ev.key==='Escape'){ev.stopImmediatePropagation();finish(ev)}};
+    const escape=ev=>{
+      if(ev.key!=='Escape')return;
+      ev.stopImmediatePropagation();
+      // 松开鼠标时 WebView2 仍会产生 click，继续等到 pointerup 将它拦下。
+      cancelled=true;
+      stopDrawing();
+    };
     window.addEventListener('pointermove',move,true);
     window.addEventListener('pointerup',finish,true);
     window.addEventListener('pointercancel',finish,true);

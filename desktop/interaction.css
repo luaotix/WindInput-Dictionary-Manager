@@ -1,6 +1,9 @@
 #sidebar{position:relative;--sidebar-tight:0;font-size:clamp(min(12px,.92rem),calc(.92rem - .15rem * var(--sidebar-tight)),.92rem);
   font-weight:var(--weight-body);font-variation-settings:var(--axes);font-optical-sizing:var(--optical)}
 #sidebar .brand strong{font-size:calc(1.28rem - .16rem * var(--sidebar-tight))}
+html:not([data-embedded]) .workspaceTitle,[data-embedded] .brand>img,[data-embedded] .brand>strong:not(.workspaceTitle){display:none}
+[data-embedded] #sidebar{border-left:1px solid var(--line)}
+[data-embedded] #sidebar .brand .workspaceTitle{font-size:1.05em;padding-left:6px;white-space:nowrap}
 #sidebarGrip{position:absolute;top:0;bottom:0;right:-4px;width:9px;cursor:col-resize;touch-action:none;outline:none}
 #sidebarGrip::before{content:"";position:absolute;inset:10px 4px;background:var(--line);opacity:.55}
 #sidebarGrip:is(:hover,:focus-visible,.dragging)::before{inset-inline:3px;opacity:1;background:var(--focus);border-radius:2px}

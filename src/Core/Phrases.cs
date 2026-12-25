@@ -47,16 +47,21 @@ public sealed class PhraseInfo
             throw new InvalidDataException("短语权重应为 0 到 10000 的整数。");
         return value.ToString();
     }
-    internal static string Format(Change change,bool library,Entry? old=null,bool system=false)
+    internal static string FormatFields(Change change,Book target,Entry? old=null,bool system=false)
     {
-        if(string.IsNullOrWhiteSpace(change.word)||change.word.Length>10000||change.word.IndexOf('\0')>=0||
-            change.code.Length is 0 or >128 || Regex.IsMatch(change.code,@"[\s\\#\p{Cc}]") || change.position<0)
-            throw new InvalidDataException("请填写短语和编码。编码不能包含空白、反斜杠或 #，顺序须为非负整数。");
+        if(string.IsNullOrWhiteSpace(change.word)||change.word.Length>10000||change.word.IndexOf('\0')>=0)
+            throw new InvalidDataException("请填写短语内容，最多 10000 个字符且不能含空字符。");
+        if(change.position<0)throw new InvalidDataException("短语顺序须为非负整数。");
+        var basic=string.Join("\t",Encode(change.word),CheckWeight(change.weight.Trim()),change.position.ToString(),change.enabled?"1":"0");
+        if(target.origin=="phraseLib")return basic;
+        return basic+"\t"+Encode(old?.phrase?.category??"")+"\t"+(system||old?.phrase?.overrides==true?"1":"0");
+    }
+    internal static string Format(Change change,Book target,Entry? old=null,bool system=false)
+    {
+        CodeInspection.Validate(target,change.code);
         if(old?.phrase?.overrides==true && (change.word!=old.word||change.code!=old.code))
             throw new InvalidDataException("系统覆盖记录只能调整权重、顺序和启用状态。");
-        var basic=string.Join("\t",change.code,Encode(change.word),CheckWeight(change.weight),change.position.ToString(),change.enabled?"1":"0");
-        if(library)return basic;
-        return basic+"\t"+Encode(old?.phrase?.category??"")+"\t"+(system||old?.phrase?.overrides==true?"1":"0");
+        return change.code+"\t"+FormatFields(change,target,old,system);
     }
 }
 
@@ -171,7 +176,7 @@ public sealed partial class Catalog
                         category=Value(row,"category") as string??"",position=Value(row,"position") is long n?(int)n:0,
                         overrideEnabled=changes[(code,text)].LastOrDefault()?.phrase?.enabled
                     };
-                    book.Entries.Add(new Entry(book.id,index,text,code,Value(row,"weight")?.ToString()??"1000"){phrase=phrase});
+                    book.Entries.Add(new Entry(book,index,text,code,Value(row,"weight")?.ToString()??"1000"){phrase=phrase});
                 }
                 info.windows=book.Entries.Count(row=>row.phrase!.windows);
                 Books.Add(book);
@@ -225,7 +230,7 @@ public sealed partial class Catalog
             if(f.Length!=(library?5:7)||!int.TryParse(f[3],out int position)||f[4] is not ("0" or "1")||
                 !library && f[6] is not ("0" or "1")||f[0]==""||f[1]=="")
             {skipped++;continue;}
-            book.Entries.Add(new Entry(book.id,i+1,PhraseInfo.Decode(f[1]),f[0],f[2]){
+            book.Entries.Add(new Entry(book,i+1,PhraseInfo.Decode(f[1]),f[0],f[2]){
                 phrase=new PhraseInfo{position=position,enabled=f[4]=="1",category=library?"":PhraseInfo.Decode(f[5]),overrides=!library&&f[6]=="1"}
             });
         }

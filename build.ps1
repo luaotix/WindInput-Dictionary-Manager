@@ -18,6 +18,10 @@ try {
         dotnet build src/Desktop/Wdm.Desktop.csproj -c Release -p:UseSharedCompilation=false -p:UseLocalPaths=true -o $stage
     }
     if ($LASTEXITCODE) { throw 'WDM 构建失败' }
+    if (!$Package) {
+        dotnet build src/Workspace/Wdm.Workspace.csproj -c Release -p:UseSharedCompilation=false
+        if ($LASTEXITCODE) { throw 'WDM 工作区构建失败' }
+    }
     $stage = (Resolve-Path -LiteralPath $stage).Path
     $files = @("$name.exe","$name.exe.config",'LICENSE','Wdm.Core.dll','WebView2Loader.dll','Tomlyn.dll',
         'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','Microsoft.Bcl.AsyncInterfaces.dll',

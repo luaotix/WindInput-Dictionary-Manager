@@ -188,7 +188,6 @@
 #startOptions input{margin:0}
 #startOptions select{width:auto;min-width:8rem;max-width:min(20rem,100%)}
 #startOptions .settingRow{gap:.55rem}
-#clearRestored{color:var(--accent)}
 
 #locationReview{color:var(--accent);font-weight:var(--weight-emphasis)}
 #locationNote,#locationReview,#locationHelp{overflow-wrap:anywhere;line-height:1.55}

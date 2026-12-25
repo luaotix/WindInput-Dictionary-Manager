@@ -8,6 +8,7 @@ static partial class Tests
 {
     static void EncodingTests(string root)
     {
+        CodeChecks(Path.Combine(root,"编码检查"));
         const string file="data/pinyin/user.dict.yaml";
         var path=Path.Combine(root,file);
         var store=new Storage(root,root);
@@ -61,5 +62,107 @@ static partial class Tests
         File.WriteAllBytes(font,invalid);
         Check(!Typography.ReadFaces(font).Any(),"错误的名称表偏移不能读成可用字体");
         Console.WriteLine("Invalid text, BOM, extra fields, weight bounds, damaged frequency table and fonts passed.");
+    }
+
+    static void CodeChecks(string root)
+    {
+        const string main="data/phrases.dict.yaml",dest="data/phrases/模糊音纠正.phrases.dict.yaml";
+        const string sample=Catalog.DefaultHeader+" srsm\t算什么\t1800\t1\t1\t\t0\nwwsm\t为什么\t1800\t0\t1\t\t0\n kjsm\t看什么\t1800\t0\t1\t\t0\n";
+        Save(root,main,sample);
+        Save(root,dest,Catalog.LibraryHeader);
+        Save(root,"data/pinyin/user.dict.yaml","正常\tqing feng\t1\n连续\tqing  feng\t1\n零宽\tz\u200bw\t1\n全角\tｋj\t1\n");
+        Save(root,"data/pinyin/temp.dict.yaml","---\ncolumns: [text,code,weight,count,created_at]\n...\n临时\t tmp\t80\t1\t1797857559\n");
+        Save(root,"data/pinyin/freq.table.yaml","---\ncolumns: [code,text,count,last_used]\n...\nf\u200be\t词频\t3\t1797857559\n");
+        Save(root,"data/pinyin/shadow.dict.yaml","---\ncolumns: [code,text,action,position,cand_id]\n...\n*\t屏蔽\tdelete\t\t\nx\u00a0y\t调整\tpin\t0\t\n");
+        var store=new Storage(root,root);
+        Catalog Load()=>Catalog.Load(root,root);
+        var data=Load();
+        var src=data.Books.Single(b=>b.origin=="userPhrase");
+        var target=data.Books.Single(b=>b.origin=="phraseLib");
+        var user=data.Books.Single(b=>b.origin=="main");
+        Check(data.InspectCode(user.id,"qing feng")==null&&data.InspectCode(user.id,";")==null&&
+            data.InspectCode(user.id,"qing  feng") is {error:false,cleaned:"qing feng"} multi&&multi.marks.Count==2&&
+            data.InspectCode(user.id,"qing \u200b feng")?.cleaned=="qing feng","拼音分隔与连续空格");
+        Check(data.InspectCode(src.id," srsm") is {error:true,invisible:true,cleaned:"srsm",repairable:true}&&
+            data.InspectCode(src.id,"sr#sm") is {error:true,repairable:false}&&
+            data.InspectCode(src.id,"s\u200br") is {error:false,invisible:true,cleaned:"sr"},"编码诊断与修正");
+        var marks=data.InspectCode(src.id,"😀\u00a0\u3000\u200b\u200c\u200d\ufeff\t\r\n\u200e\u202e")!.marks;
+        Check(marks[0].start==2&&marks[0].position==2&&marks.Select(m=>m.token).SequenceEqual(
+            new[]{"NBSP","全空","ZWSP","ZWNJ","ZWJ","BOM","Tab","CR","LF","LRM","U+202E"}),"不可见字符名称和位置");
+        var notices=store.ReadCodeNotices();
+        var ignoreFile=Path.Combine(root,CodeNotices.FileName);
+        Check(!File.Exists(ignoreFile),"读取提示不创建忽略记录");
+        Check(data.Search("phrase","",false,0,notices:notices) is {total:3,pinned:2,sources:1} first&&
+            first.rows.Select(e=>e.word).SequenceEqual(new[]{"算什么","看什么","为什么"})&&
+            data.Search("all","",false,0,notices:notices,include:new[]{user.id},sort:"code") is {total:4,pinned:3} sorted&&
+            sorted.rows.Last().word=="正常"&&
+            data.Search("temp","",false,0,notices:notices,maxUses:1).pinned==1&&
+            data.Search("temp","",false,0,notices:notices,maxUses:0).pinned==0&&
+            data.Search("freq","",false,0,notices:notices).pinned==1&&
+            data.Search("shadow","",false,0,notices:notices) is {total:2,pinned:1},"各列表自动置顶、排序和条件组合");
+        var prompt=data.Search("phrase","",false,0,sort:"code",notices:notices);
+        var ignored=store.IgnoreCode(prompt.notice!);
+        var next=data.Search("phrase","",false,0,sort:"code",notices:ignored);
+        Check(next.pinned==1&&next.total==3&&next.notice!=prompt.notice&&next.rows.Contains(prompt.notice!)&&
+            Load().Search("phrase","",false,0,notices:new Storage(root,root).ReadCodeNotices()).pinned==1&&
+            data.Search("phrase","为什么",true,0,notices:notices) is {total:1,pinned:0,notice:null}&&
+            data.Search("phrase","",false,0,from:1,to:2,notices:notices).rows.Select(e=>e.word).SequenceEqual(new[]{"看什么","为什么"}),
+            "忽略不隐藏行，刷新保留，排序缓存、检索与选区一致");
+        Check(!File.ReadAllText(ignoreFile).Contains(prompt.notice!.code)&&
+            !File.ReadAllText(ignoreFile).Contains(prompt.notice.word)&&ProfileFormat.Inspect(root).files.ContainsKey(CodeNotices.FileName),
+            "个人目录只保存忽略标识并识别为配置");
+        var otherWindow=new Storage(root,root,"english");
+        Check(Load().Search("phrase","",false,0,notices:otherWindow.ReadCodeNotices()).pinned==1,"跨方案共用短语忽略记录");
+        otherWindow.IgnoreCode(next.notice!);
+        store.IgnoreCode(data.Search("freq","",false,0).rows.Single());
+        var persisted=new Storage(root,root).ReadCodeNotices();
+        Check(Load().Search("phrase","",false,0,notices:persisted).pinned==0&&
+            Load().Search("freq","",false,0,notices:persisted).pinned==0&&
+            data.Search("phrase","",false,0,notices:notices).pinned==2,"跨窗口合并且不改动已有查询快照");
+        Save(root,main,Catalog.DefaultHeader+"abc\t新增\t1000\t0\t1\t\t0\n srsm\t算什么\t2200\t2\t0\t\t0\n srsm\t其他词\t1800\t1\t1\t\t0\n");
+        Save(root,dest,Catalog.LibraryHeader+" srsm\t算什么\t1800\t1\t1\n");
+        var shifted=Load().Search("phrase","",false,0,notices:persisted);
+        Check(shifted.pinned==2&&shifted.rows.Last().word=="算什么"&&shifted.rows.Last().weight=="2200",
+            "行号、权重、顺序及启停变化保留忽略，不影响其他库和其他词");
+        Save(root,main,sample.Replace(" srsm","s\u200brsm"));
+        Save(root,dest,Catalog.LibraryHeader);
+        Check(Load().Search("phrase","",false,0,notices:persisted) is {pinned:1,notice.code:"s\u200brsm"},"编码改变后重新提示");
+        Save(root,main,sample);
+        var badProfile=Directory.CreateDirectory(Path.Combine(root,"损坏配置")).FullName;
+        var broken=Path.Combine(badProfile,CodeNotices.FileName);
+        File.WriteAllText(broken,"{");
+        ExpectFailure<InvalidDataException>(()=>new Storage(root,badProfile).IgnoreCode(prompt.notice),"已保留原文件");
+        Check(File.ReadAllText(broken)=="{","损坏的忽略记录不覆盖");
+        var pages=Path.Combine(root,"跨页");
+        Save(pages,main,Catalog.DefaultHeader+string.Concat(Enumerable.Range(0,105).Select(i=>$"a{i}\t示例{i}\t1000\t0\t1\t\t0\n"))+
+            " end\t最后一条\t1200\t0\t1\t\t0\n");
+        var large=Catalog.Load(pages,pages);
+        foreach(string sort in new[]{"","code"}){
+            var p1=large.Search("phrase","",false,0,sort:sort,notices:notices);
+            var p2=large.Search("phrase","",false,1,sort:sort,notices:notices);
+            var span=large.Search("phrase","",false,0,sort:sort,notices:notices,from:98,to:102);
+            Check(p1.notice==p1.rows[0]&&p1.notice.word=="最后一条"&&p2.total==106&&p2.pinned==1&&
+                p1.rows.Concat(p2.rows).Distinct().Count()==106&&span.rows.SequenceEqual(p1.rows.Skip(98).Concat(p2.rows.Take(3))),
+                "置顶先于分页和跨页选区 "+sort);
+        }
+        var rows=data.Search("phrase","",false,0).rows;
+        var move=new Change{action="move",target=target.id,rows=rows.Select(r=>new RowId{book=r.book,line=r.line}).ToArray()};
+        ExpectFailure<InvalidDataException>(()=>store.Save(data,move),"半角空格");
+        move.rows[0].correction="wrong";
+        ExpectFailure<InvalidOperationException>(()=>store.Save(data,move),"预览");
+        for(int i=0;i<rows.Count;i++)move.rows[i].correction=rows[i].inspection?.cleaned;
+        move.rows[2].correction=null;
+        move.rows[2].repair=true;
+        Save(root,dest,Catalog.LibraryHeader+"kjsm\t看什么\t800\t0\t1\n");
+        ExpectFailure<InvalidOperationException>(()=>store.Save(Load(),move),"同词同码");
+        Check(!store.History().Any()&&File.ReadAllText(Path.Combine(root,main))==sample,"修正冲突整批拒绝");
+        Save(root,dest,Catalog.LibraryHeader);
+        store.Save(Load(),move);
+        var moved=Load().Search("phrase","",false,0).rows;
+        Check(moved.All(e=>e.book==target.id&&e.weight=="1800"&&e.phrase!.enabled)&&moved[0].phrase!.position==1&&
+            moved.Select(e=>e.code).SequenceEqual(new[]{"srsm","wwsm","kjsm"}),"修正后移动保留顺序和属性");
+        store.Save(Load(),new Change{action="restore",backup=store.History().Single().id});
+        Check(File.ReadAllText(Path.Combine(root,main))==sample&&File.ReadAllText(Path.Combine(root,dest))==Catalog.LibraryHeader,"原样恢复异常编码");
+        Console.WriteLine("Automatic code notices, ignore, cross-page selection, explicit repair and rollback passed.");
     }
 }

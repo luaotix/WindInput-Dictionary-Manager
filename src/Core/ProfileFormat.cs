@@ -15,7 +15,7 @@ public static class ProfileFormat
     public const int Current=1;
     public const string Manifest="wdm-profile.json";
     private static readonly Regex BookFile=new(@"^[0-9A-F]{24}(-[a-z0-9_.-]+)?\.json$",RegexOptions.IgnoreCase);
-    private static readonly string[] Settings={"appearance.json","window.json","schemes.json","navigation.json",
+    private static readonly string[] Settings={"appearance.json","window.json","schemes.json","navigation.json",CodeNotices.FileName,
         "palette.txt","window.txt","roots.txt"};
     public sealed class Review
     {
@@ -76,6 +76,7 @@ public static class ProfileFormat
             case "schemes.json":return Has("active",JsonValueKind.String)&&Has("enabled",JsonValueKind.Array);
             case "window.json":return Has("Dpi",JsonValueKind.Number)&&Has("Width",JsonValueKind.Number)&&Has("SidebarWidth",JsonValueKind.Number);
             case "navigation.json":return obj.EnumerateObject().Any(k=>BookFile.IsMatch(k.Name+".json"));
+            case CodeNotices.FileName:return Has("ignoredCodes",JsonValueKind.Array);
             default:return BookFile.IsMatch(name)&&obj.EnumerateObject().Any();
         }
     }

@@ -1,0 +1,44 @@
+#codeNotice{display:flex;align-items:center;gap:6px;background:var(--warn-soft);border-radius:var(--radius-control);
+  color:var(--warn);padding:5px 8px 5px 12px;font-size:var(--type-control);margin-bottom:6px}
+#codeReason{flex:1;min-width:0;display:flex;align-items:center;gap:.7em}
+#codeReason strong,#codeNotice button{flex:none}
+#codeReason>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)}
+#codeNotice button{padding:4px 9px;font-size:inherit}
+#tablebox[inert] #codeNotice,#batch:not([hidden])+.work #codeNotice{display:none}
+@container(max-width:650px){
+  #codeReason{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  #codeReason>span:last-child{display:none}
+  #codeNotice{font-size:var(--type-meta);gap:2px;padding:4px 5px 4px 9px}
+  #codeNotice button{padding:3px 6px;min-height:2em}
+}
+@media(max-height:580px){
+  #codeReason{display:flex}
+  #codeReason strong,#codeReason>span:last-child{display:none}
+  #codeNotice{margin-bottom:2px}
+  #tablebox:has(#codeNotice:not([hidden])) footer{padding-block:2px}
+}
+@container(max-width:265px){#codeReason strong{display:none}}
+.codeError{--issue:var(--error);color:var(--issue)}
+.codeWarning{--issue:var(--mark-orange);color:var(--issue)}
+.codeText{user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
+.codeMark,.phraseTable [data-col=status] :is(.codeError,.codeWarning){
+  background:color-mix(in srgb,var(--issue) 13%,transparent);border-radius:4px;
+  font-style:normal;font-weight:var(--weight-emphasis);padding:0 .16em;margin-inline:.04em;unicode-bidi:isolate}
+.codeMark[data-token]::before{content:attr(data-token);font-size:.86em}
+.codeMark[data-token="␣"]::before{font-family:"Segoe UI Symbol",sans-serif;font-size:1em;position:relative;bottom:.25em}
+.codeMark b{font-size:0;unicode-bidi:isolate}
+#results .flaggedCode{display:flex;align-items:center;gap:.35em;color:var(--text)}
+#results .flaggedCode::before{content:'!';color:var(--issue);font-size:.8em;line-height:1.15;width:1.15em;text-align:center;
+  border:1px solid currentColor;font-weight:bold;border-radius:50%;flex:none}
+#codeDetails,.codeCheck,.moveChecks{font-size:var(--type-meta);margin-top:.45rem;overflow-wrap:anywhere;line-height:1.55}
+.markInfo{white-space:pre-line;user-select:text;margin-top:.4em}
+.codeCheck,.moveChecks{padding:.45rem .55rem;border-radius:var(--radius-control);background:var(--control)}
+.codeCheck .codeText{color:var(--ink);font-size:1rem}
+.cleanPreview{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .6rem;color:var(--text)}
+.cleanPreview button{color:var(--accent);padding:3px 0}
+.codeRow:has(.codeCheck){flex-wrap:wrap}
+.codeRow .codeCheck,#quick .codeCheck{order:1;flex-basis:100%;grid-column:1/-1;min-width:0;margin:0}
+#quick>#quickCodeCheck{order:0}
+#fields .moveChecks p{margin:.4rem 0;color:var(--text)}
+#fields .moveChecks small{display:block;font-size:var(--type-meta)}
+#fields .moveChecks label{font-weight:var(--weight-body)}

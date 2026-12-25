@@ -52,6 +52,42 @@ static partial class Tests
             args[3]=parts.Last();
             var catalog=Catalog.Load(path,user,scheme);
             var store=new Storage(user,Path.Combine(path,"tmp"),scheme);
+            if(args[3].StartsWith("records-")){
+                var op=args[3];
+                var table=catalog.Tables.Single(b=>b.group==(op=="records-freq"?"freq":"shadow"));
+                var recordChange=new Change{action="addAdjustment",target=table.id,mode="delete",word="原点",code="*"};
+                if(op=="records-undo")recordChange=new Change{action="restore",backup=store.History().First().id};
+                else if(op!="records-add"){
+                    var row=catalog.Search(table.group,table.group=="freq"?"世界":"原点",true,0).rows.Single();
+                    recordChange.rows=new[]{new RowId{book=table.id,line=row.line}};
+                    recordChange.action="deleteRecords";
+                    if(op=="records-edit"){
+                        recordChange.action="editAdjustment";
+                        recordChange.mode="pin";
+                        recordChange.code="yuan dian";
+                        recordChange.position=2;
+                    }
+                }
+                var saved=store.Save(catalog,recordChange,new WindEdit(path,pid));
+                Check(saved.Contains("自动刷新"),saved);
+                return;
+            }
+            if(args[3].StartsWith("codes-")){
+                var phrase=scheme=="pinyin";
+                var book=catalog.Books.Single(b=>b.origin==(phrase?"userPhrase":"main"));
+                var codes=new Change{action="add",target=book.id,word="SpaceTome",code="spacetome",
+                    extraCodes=new[]{"spa","space","spa",""},weight="2000",position=2};
+                if(args[3]=="codes-more"){
+                    codes.supplementLine=catalog.Search(book.id.ToString(),"spacetome",true,0).rows.First().line;
+                    codes.extraCodes=new[]{"spt"};
+                    codes.weight="1500";
+                }
+                if(args[3]=="codes-undo")codes=new Change{action="restore",backup=store.History().First().id};
+                if(args[3]=="codes-undo-all")codes=new Change{action="restore",backup=store.History().Last().id};
+                var saved=store.Save(catalog,codes,new WindEdit(path,pid));
+                Check(saved.Contains("自动刷新"),saved);
+                return;
+            }
             if(args[3].StartsWith("temp-")){
                 var temp=catalog.Books.Single(b=>b.group=="temp");
                 var action=args[3];
@@ -232,6 +268,7 @@ static partial class Tests
             Check(fallback.code=="nv er" && !fallback.online && fallback.choices.Count==1,"offline fallback");
             Edits(root,c);
             PhraseEdits(Path.Combine(root,"短语测试"));
+            MultiCodes(Path.Combine(root,"一词多码"));
             ProfileTests(Path.Combine(root,"位置测试"));
             TransactionTests(Path.Combine(root,"事务测试"));
             TemporaryTests(Path.Combine(root,"临时测试"));
@@ -312,6 +349,8 @@ static partial class Tests
         Save(root,"data/schemas/english.schema.toml","[[dictionaries]]\npath='english/en.dict.yaml'\ndefault=true\n");
         Save(root,"data/schemas/english/en.dict.yaml","Hello\tHello\n");
         Save(root,"data/pinyin/user.dict.yaml","工\tgong\t80\n");
+        Save(root,"data/phrases.dict.yaml","---\ncolumns: [code,text,weight,position,enabled,category,overrides_system]\nwind: {kind: phrases, escape: true}\n...\n"+
+            "spa\tSpaceTools\t1800\t1\t0\t\t0\nspac\tSpaceTools\t1800\t0\t1\t\t0\na\t专用短语\t9999\t0\t1\t\t0\n");
         Catalog Load(string scheme)=>Catalog.Load(root,root,scheme);
         var w=Load("wubi86");
         var en=Load("english");
@@ -325,7 +364,21 @@ static partial class Tests
         var spell=new Pronunciation(root,null,w);
         Check(spell.Suggest("中文").code=="khyy" && spell.Suggest("中文工").code=="kyaa" &&
             spell.Suggest("中文中文工").code=="kyka" && spell.Suggest("工").code=="aaaa","离线五笔取码");
-        Check(w.SameCode("a").rows[0].word=="戈" && w.Search("all","工",true,0).total==2,"同码和同词");
+        Check(w.SameCode("a").total==2 && w.SameCode("a").rows[0].word=="戈" && w.Search("all","工",true,0).total==2 &&
+            spell.Suggest("专用短语").code=="","短语触发码不用于出码和同码候选");
+        foreach(var catalog in new[]{w,en,p}){
+            var hits=catalog.Search("all","SpaceTools",true,0,sort:"code");
+            Check(hits.total==2 && hits.rows[0].phrase?.enabled==false && hits.rows[1].phrase?.enabled==true &&
+                catalog.Search("all","spacetoo",false,0).total==2 && catalog.Search("all","sp",false,0).total==2 &&
+                catalog.Search("all","spac",true,0).rows.Single().word=="SpaceTools" &&
+                catalog.Search("user","SpaceTools",true,0).total==0,"全部词库按内容和编码查找启用及停用短语");
+        }
+        var mixed=p.Search("all","",false,0,allEditable:true).rows.Select(r=>new RowId{book=r.book,line=r.line}).ToArray();
+        Check(mixed.Length==4,"全部词库可选择普通词条和用户短语");
+        foreach(var action in new[]{"weight","delete"})
+            ExpectFailure<InvalidOperationException>(()=>py.Save(p,new Change{action=action,rows=mixed,weight="500"}),"分开操作");
+        ExpectFailure<InvalidOperationException>(()=>py.Save(p,new Change{action="move",target=0,rows=mixed.Skip(1).ToArray()}),"分开操作");
+        Check(Load("pinyin").Search("all","",false,0).total==4 && !py.History().Any(),"混选不会写入词库");
         Check(en.Search("all","HELLO",true,0,wordOnly:true).total==1 && en.Search("all","工",true,0).total==0,"英文查询隔离");
         Check(w.Books[0].pendingCreation && !Directory.Exists(Path.Combine(root,"data/wubi86")),"查阅不新建用户文件");
         Change Add(string word,string code)=>new(){action="add",target=0,word=word,code=code,weight="800"};
@@ -387,7 +440,9 @@ static partial class Tests
         var store=new Storage(root,root);
         Catalog Load()=>Catalog.Load(root,root);
         var c=Load();
-        Check(c.Search("all","",false,0).total==0 && c.Search("phrase","",false,0).total==3,"短语独立");
+        Check(c.Search("all","",false,0).total==3 && c.Search("phrase","",false,0).total==3 &&
+            c.Search("all","date",true,0).sources==2 && c.Search("all","date",true,0,allEditable:true).total==1,
+            "全部词库包含系统及用户短语，系统短语只读");
         var items=c.Search("phrase","",false,0).rows;
         Check(items[0].word=="一\n二\\三" && items[0].phrase?.enabled==false && items[1].phrase?.overrides==true,"转义和覆盖");
         Check(items[2].phrase?.platform=="windows" && items[2].weight=="1000" && !c.Books[1].editable,"系统默认属性");

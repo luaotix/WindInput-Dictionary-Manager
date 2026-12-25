@@ -18,7 +18,8 @@ const keyCommands={
   }],
   save:['保存当前编辑','Ctrl+S','#apply,#saveOptions',()=>{
     if(settingsDraft)return saveSettings();
-    if(editing&&!['delete','restore'].includes(actionOpen))$('apply').click();
+    if(editing&&!['delete','restore'].includes(actionOpen))$(addition?.quick?'quickSave':'apply').click();
+    else if(!editing&&!$('browse').hidden&&$('quick').contains(document.activeElement))$('quickSave').click();
   }],
   refresh:['刷新词库','F5','#refresh',()=>browseAction('refresh')],
   manage:['词库管理','Ctrl+M','#manage,#toLibrary',manage],
@@ -195,7 +196,7 @@ document.addEventListener('keydown',e=>{
   const key=keyCombo(e);
   if(!key)return;
   const id=Object.keys(bindings).find(id=>bindings[id]===key);
-  if(!id||editing&&id!=='save')return;
+  if(!id||editing&&id!=='save'&&!(addition?.quick&&id==='search'))return;
   if(settingsDraft&&e.target.matches('input,select,textarea,[contenteditable=true]')&&!['save','settings'].includes(id))return;
   e.preventDefault();
   if(!e.repeat)keyCommands[id][3]();

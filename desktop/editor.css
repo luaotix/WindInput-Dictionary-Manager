@@ -3,6 +3,18 @@ button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)
 #single,#batch,.buttons{display:flex;align-items:center;gap:8px}
 #single{margin:12px 0;flex-wrap:wrap;font-size:var(--type-control)}
 #single span{color:var(--muted)}
+#recordTools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-left:auto}
+#recordTools button{font-size:var(--type-control);padding:4px 7px}
+.heading:has(#recordTools:not([hidden])){flex-wrap:wrap;row-gap:2px}
+#adjustmentInfo{user-select:text;overflow-wrap:anywhere;margin-top:10px}
+.work:has(#recordBody) #tablebox{display:none}
+.work #editor:has(#recordBody){flex:1}
+#recordBody{min-height:36vh;tab-size:5;white-space:pre;overflow:auto;resize:vertical;font-family:Consolas,monospace}
+@media(max-width:820px){
+  #recordTools{order:1;margin-left:0;flex-basis:100%}
+  #recordTools button{font-size:var(--type-meta);padding:3px 5px}
+  .heading:has(#recordTools:not([hidden])){margin:6px 0}
+}
 #batch{font-size:.94rem;padding-top:10px;flex-wrap:wrap}
 #selectedCount{margin-right:auto;font-weight:var(--weight-emphasis)}
 .rowWrap{position:relative}
@@ -20,8 +32,26 @@ button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)
 #fields .sample{margin-top:12px}
 #failure{max-height:80px;overflow:auto;overflow-wrap:anywhere;font-size:var(--type-control)}
 #editor .buttons{justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.quickCodes,.codeRow,.codeActions,.codeTools{display:flex;align-items:center;gap:6px;min-width:0}
+.quickCodes{grid-column:1/-1;flex-wrap:wrap;gap:4px 14px}
+#quickMore,#addCode{padding:3px 0;color:var(--accent);font-size:var(--type-control)}
+.codeActions,.codeTools{justify-content:space-between;flex-wrap:wrap;margin-top:5px}
+#fields .codeTools .variants{margin:0}
+#fields .codeTools button{color:var(--accent);padding:3px 0}
+#fields #addCoverage{margin-top:6px;font-size:var(--type-meta)}
+.codeRow input{min-width:0;flex:1}
+.codeRow small,.codeSummary,.existingCodes{font-size:var(--type-meta);color:var(--muted);overflow-wrap:anywhere}
+.codeRow small:empty{display:none}
+.codeRow small[data-issue=error],.codeSummary[data-issue=error]{color:var(--error)}
+.codeRow .removeCode{padding:5px;flex:none;color:var(--muted)}
+.codeRow .removeCode:hover{color:var(--error);background:var(--error-soft)}
+.codeRow .removeCode svg{width:1em;height:1em}
+.extraCodes .codeRow,.existingCodes:not(:empty){margin-top:7px}
 @container(max-width:600px){.rowWrap input,.labels input{left:10px}}
 @container(max-width:420px){.columns{--check-space:18px}.rowWrap input,.labels input{width:13px;height:13px}}
 @media(max-width:940px){#editor{width:244px;padding:11px}#single{gap:3px}#single button{padding-inline:7px}#add{padding-inline:8px}header{gap:6px}.search{gap:5px;padding-inline:7px}}
 @media(max-width:790px){#refresh{font-size:0;padding:7px}#refresh svg{width:17px;height:17px}}
 @media(max-width:725px){.work:has(#editor:not([hidden])) #tablebox{display:none}#editor{width:100%}}
+@media(max-width:725px),(max-height:420px){
+  #browse:has(#editor:not([hidden])) :is(header,.heading){display:none}
+}

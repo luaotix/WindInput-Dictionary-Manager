@@ -159,7 +159,8 @@ public sealed class WindEdit
                 parameters["kind"]="phrase_lib";
                 parameters["name"]=a.Book.phraseSource!.id;
             }
-            if (!main&&!a.Book.isPhrase&&!a.Book.canManageTemp) parameters["name"]=a.Book.name;
+            if(a.Book.canManageRecords)parameters["kind"]=a.Book.group;
+            else if (!main&&!a.Book.isPhrase&&!a.Book.canManageTemp) parameters["name"]=a.Book.name;
             var response=Call("data.beginEdit",parameters);
             held.Push(parameters);
             if (response is not Dictionary<string,object> r || !r.TryGetValue("path",out var file) ||
