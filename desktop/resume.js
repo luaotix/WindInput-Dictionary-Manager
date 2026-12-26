@@ -147,7 +147,7 @@ function savedPositions(){
 function workspaceSnapshot(){
   if(!revision||!rootKey||!domain.id||$('compatibility').open)return null;
   savePosition();
-  const view=visibleView||'browse';
+  const view=visibleView==='templates'?'browse':visibleView||'browse';
   const memory={view,scope:scopeName(scope),positions:savedPositions(),sidebar:Math.round($('books').scrollTop)};
   if(view==='browse'&&!slice&&$('results').inert&&!pendingPosition&&!loading){
     memory.positions[positionKey()]={...sortState};

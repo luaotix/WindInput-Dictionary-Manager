@@ -24,9 +24,12 @@ public sealed class Book
     {
         if(codeIssues!=null)return codeIssues;
         var found=new List<Entry>();
+        // 内置原件可能包含超过编辑上限的长句。只略过自动提示，详情和写入仍完整检查。
+        bool bundled=isSystem&&!isPhrase&&!thirdParty&&(!hasOverride||identicalOverride);
         foreach(var row in Entries){
             if((row.line&1023)==0)token.ThrowIfCancellationRequested();
-            if(row.HasCodeIssue())found.Add(row);
+            var check=CodeInspection.Scan(this,row.code,false);
+            if(check!=null&&!(bundled&&check.OnlyTooLong))found.Add(row);
         }
         return codeIssues=found.ToArray();
     }

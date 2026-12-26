@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Web.Extensions"/>
-    <Compile Remove="UiTest.cs;UiWorkspaceTests.cs"/>
+    <Compile Remove="UiTest.cs;UiWorkspaceTests.cs;TemplateUiTests.cs"/>
     <ProjectReference Include="../src/Core/Wdm.Core.csproj"/>
   </ItemGroup>
 </Project>

@@ -103,6 +103,10 @@ function setupAddition(supplement){
   if(supplement)first.previousElementSibling.before(existing);
   const actions=node('div',null,'codeActions');
   actions.append(more,summary);
+  if($('templateSelect')){
+    const caption=first.previousElementSibling,heading=node('div',null,'tplLine');
+    caption.before(heading);heading.append(caption,more);
+  }
   first.after(list,actions);
   const coverage=$('addCoverage');
   if(coverage){

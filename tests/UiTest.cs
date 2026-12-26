@@ -452,6 +452,8 @@ partial class MainWindow
         try
         {
             await Wait("document.querySelectorAll('#results button').length===100");
+            await TestPhraseTemplates();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_TEMPLATES")=="1"){File.WriteAllText(result,"PASS");return;}
             await TestCodeInspection();
             if(Environment.GetEnvironmentVariable("WDM_TEST_INSPECTION")=="1"){File.WriteAllText(result,"PASS");return;}
             await TestRecords();
@@ -683,7 +685,7 @@ partial class MainWindow
                 await CaptureSwatches(file);
             }
             if(!await workspace.TrySetUiThemeAsync(originalTheme))throw new Exception("还原配色");
-            await web.ExecuteScriptAsync(@"const rows=()=>Array.from(document.querySelectorAll('#results button'));
+            await web.ExecuteScriptAsync(@"const rows=()=>Array.from(document.querySelectorAll('#results button.columns'));
               const act=(n,opts={})=>rows()[n].dispatchEvent(new MouseEvent('click',{bubbles:true,...opts}));
               const side=n=>window.dispatchEvent(new MouseEvent('mouseup',{button:n}));
               const sortBy=key=>document.querySelector('[data-sort='+key+']').click();
@@ -963,7 +965,7 @@ partial class MainWindow
             await Wait("editing && +$('destination').value===phraseLibrary().id");
             await web.ExecuteScriptAsync("$('cancel').click();$('query').value='';sourceRow('phraseSystems').click()");
             await Wait("!$('results').inert && currentRows.length===2 && currentRows.every(r=>r.book===phraseSystem().id) && currentRows[0].phrase.overrideEnabled===false");
-            await web.ExecuteScriptAsync("act(1);$('systemEnabled').click();$('organizerSave').click()");
+            await web.ExecuteScriptAsync("act(1);$('systemEnabled').click()");
             await Wait("!pendingLibrary && !$('results').inert && currentRows[1]?.phrase.overrideEnabled===false");
             // 操作后会按词条标记恢复详情。重复点击会折叠详情，不能使用已关闭的按钮。
             await web.ExecuteScriptAsync("if(!rows()[1].classList.contains('selected'))act(1)");

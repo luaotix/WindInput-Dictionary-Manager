@@ -129,6 +129,13 @@ internal sealed class Document
             throw new InvalidOperationException("所选记录带有额外字段，无法无损移动或编辑。");
         switch (c.action)
         {
+            case "phraseEnabled":
+                // 只更新单条开关，不重新编码原文、路径、分类、权重和顺序。
+                if(e.phrase==null || book.origin is not ("userPhrase" or "phraseLib") || fields.Length is not (5 or 7))
+                    throw new InvalidOperationException("请选择一条可编辑的用户短语。");
+                fields[4]=c.enabled?"1":"0";
+                parts[index]=bom+string.Join("\t",fields);
+                break;
             case "weight":
                 if (fields.Length==2) Array.Resize(ref fields,3);
                 fields[2]=Weight(e.weight,c);
@@ -197,7 +204,7 @@ internal sealed class Document
             }
             return doc;
         }
-        if (c.action=="edit" && c.rows.Length!=1 || c.action!="add" && c.rows.Length==0)
+        if ((c.action is "edit" or "phraseEnabled") && c.rows.Length!=1 || c.action!="add" && c.rows.Length==0)
             throw new InvalidOperationException("请选择要操作的词条。");
         c.weight=c.weight.Trim();
         if(c.action is "systemEnabled" or "systemReset"){
@@ -217,7 +224,7 @@ internal sealed class Document
                 dest.Apply(new RowId{line=existing[0].line},new Change{action="delete"},null);
             }else{
                 var old=existing.FirstOrDefault()??row;
-                var replacement=new Change{action="edit",word=old.word,code=old.code,weight=old.weight,
+                var replacement=new Change{action="phraseEnabled",word=old.word,code=old.code,weight=old.weight,
                     position=old.phrase!.position,enabled=c.enabled};
                 if(existing.Length==0){
                     if(row.phrase.enabled!=c.enabled)dest.added.Add(PhraseInfo.Format(replacement,dest.book,system:true));

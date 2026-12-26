@@ -425,6 +425,7 @@ public sealed partial class DictionaryWorkspace : IDisposable
                 case "ready":
                     if (Ready) return;
                     Ready=true;
+                    LoadTemplates();
                     // 即使某个目录的分类文件暂不可读，也要让用户能打开设置并切换目录。
                     string initialOptions;
                     try { initialOptions=storage.ReadBookOptions(); }
@@ -432,6 +433,11 @@ public sealed partial class DictionaryWorkspace : IDisposable
                     PostJson(new {profilePath=profile,canRelocate=Location!=null,nextProfile=Location?.Pending,attaching=Location?.Attaching,limits=SavedLimits(),limitDefaults=new {mb=Limits.BackupMB,records=Limits.Records},options=initialOptions,settings=interfaceOptions,initialSize,defaultInstall,defaultUser,install,user,
                         sidebarWidth=SidebarWidth,captionDpi,caption,uiTheme=UiTheme});
                     goto case "refresh";
+                case "templates":
+                case "templateDocs":
+                case "templatePath":
+                    await TemplateRequest(message.id,r);
+                    break;
                 case "refresh":
                     if(saving){PostJson(new {refreshBusy="正在处理其他操作，请稍后刷新。"});return;}
                     if (loading || !CheckVersion()) return;

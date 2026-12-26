@@ -27,10 +27,51 @@
 .librarySchemas small{flex:none}
 .librarySchemas.paused{color:var(--muted)}
 #phraseInfo{line-height:1.65;overflow-wrap:anywhere}
+#phraseState{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;margin:8px 0 2px;font-size:var(--type-control);font-weight:var(--weight-emphasis)}
+#phraseState small{grid-column:1/-1;color:var(--muted);line-height:1.55;font-size:var(--type-meta);font-weight:var(--weight-body)}
+#fields .phraseOptions{display:grid;grid-template-columns:1fr 1fr minmax(5.3em,1fr);gap:6px;margin-top:10px}
+#fields .phraseOptions>div{min-width:0}
+#fields .phraseOptions label{font-size:var(--type-control);margin:0 0 4px}
+#fields .phraseOptions .wt-input{font-size:var(--type-control);padding-inline:6px;min-width:0}
+#fields .phraseOptions input[type=number]{appearance:textfield}
+#fields .phraseOptions input::-webkit-inner-spin-button{appearance:none}
+@media(max-height:760px){
+  #fields:has(#templateSelect) .wt-input:not(textarea){min-height:2.05rem;padding-block:3px}
+  #fields:has(#templateSelect) .tplLine{margin:3px 0 2px}
+  #fields:has(#templateSelect) .tplItem label{margin:4px 0 2px}
+  #fields:has(#templateSelect) .phraseOptions{margin-top:5px}
+  #fields:has(#templateSelect) .tplCode #phraseText{min-height:3.7rem;padding-block:4px}
+  #fields:has(#templateSelect) .tplItem:not(:has(.tplListTools)) textarea{min-height:3.5rem;height:3.5rem;padding-block:3px}
+  #editor:has(#templateSelect) .buttons{margin-top:5px;padding-top:6px}
+}
+/* 列表开关占用状态列内的空间，不嵌套在整行按钮中。 */
+#results .rowWrap{--power-width:clamp(28px,2.25rem,36px)}
+#results .rowWrap .phrasePower,#phraseState .phrasePower{
+  --power-dot:calc(var(--power-width) * .4);position:relative;display:block;padding:0;border:0;
+  width:var(--power-width);height:26px;min-height:0;border-radius:6px;background:transparent;flex:none;
+}
+#phraseState .phrasePower{--power-width:36px}
+#results .rowWrap .phrasePower{position:absolute;left:var(--phrase-switch-x);top:50%;transform:translateY(-50%)}
+.phrasePower::before,.phrasePower::after{content:"";position:absolute;top:50%;transform:translateY(-50%);border-radius:99px;box-sizing:border-box}
+.phrasePower::before{left:0;width:100%;height:calc(var(--power-dot) + 6px);border:1px solid var(--muted);background:var(--field)}
+.phrasePower::after{left:3px;width:var(--power-dot);height:var(--power-dot);background:var(--muted)}
+.phrasePower[aria-checked=true]::before{background:var(--selected);border-color:var(--accent)}
+.phrasePower[aria-checked=true]::after{left:auto;right:3px;background:var(--accent)}
+.phrasePower:hover::before{box-shadow:0 0 0 2px var(--selected)}
+.phrasePower[aria-busy=true]{opacity:.5;cursor:progress}
+.phrasePower:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+@media(forced-colors:active){
+  .phrasePower::before{border:1px solid ButtonText}
+  .phrasePower::after{background:ButtonText;forced-color-adjust:none}
+}
 #results [data-col=status]{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#results [data-col=status].withSwitch{padding-left:calc(var(--power-width) + 5px)}
+#results [data-col=status].withSwitch small{max-width:100%;padding-inline:2px;white-space:normal;overflow-wrap:anywhere;line-height:1.28;text-align:center}
 #results [data-col=status] small{font-size:var(--type-meta);padding-inline:4px}
-#results .columns:has([data-col=status] small+small){height:auto;min-height:var(--row);padding-block:3px}
+#results .columns:has([data-col=status] small){height:auto;min-height:var(--row);padding-block:3px}
 @container(max-width:600px){
+  #results .rowWrap{--power-width:27px}
+  #results [data-col=status].withSwitch{padding-left:30px}
   #results [data-col=status]{gap:2px}
   #results [data-col=status] small{padding-inline:2px;font-size:clamp(11px,3.5cqw,var(--type-meta))}
 }

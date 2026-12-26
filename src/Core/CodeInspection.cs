@@ -18,6 +18,8 @@ public sealed class CodeInspection
     public string problem {get;private set;}="";
     public string? cleaned {get;private set;}
     public bool repairable {get;private set;}
+    private bool tooLong;
+    internal bool OnlyTooLong=>tooLong&&marks.Count==0;
 
     private static (string,string) Label(int cp,string unicode)=>cp switch {
         0x20=>("␣","半角空格"),0x3000=>("全空","全角空格"),0xA0=>("NBSP","不换行空格"),
@@ -35,8 +37,10 @@ public sealed class CodeInspection
         bool pinyin=!phrase&&book.domain=="pinyin";
         int limit=phrase?128:record?256:wubi?4:book.domain=="english"?32:Math.Min(128,book.Definition.maxLength);
         CodeInspection? report=null;
-        if(string.IsNullOrWhiteSpace(code)||code.Length>limit)
-            report=new CodeInspection{error=true,problem=code.Length>limit?$"本方案编码最多 {limit} 个字符":"编码不能为空"};
+        if(code.Length>limit)
+            report=new CodeInspection{error=true,tooLong=true,problem=$"本方案编码最多 {limit} 个字符"};
+        else if(string.IsNullOrWhiteSpace(code))
+            report=new CodeInspection{error=true,problem="编码不能为空"};
         int index=0;
         for(int i=0;i<code.Length;i++){
             index++;

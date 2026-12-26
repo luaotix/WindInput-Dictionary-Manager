@@ -95,7 +95,7 @@ function recordView(typing=false){
   const view=document.body.dataset.page||'browse';
   let state={view};
   if(view==='browse'){
-    const selected=[...$('results').querySelectorAll('button')].findIndex(el=>el.classList.contains('selected'));
+    const selected=[...$('results').querySelectorAll('button.columns')].findIndex(el=>el.classList.contains('selected'));
     state={view,scope,query:$('query').value,exact,page,...sortState,
       detail:currentRows[selected]?keyOf(currentRows[selected]):null};
     if(tempMode())state.temp=tempCriteria();
@@ -166,6 +166,7 @@ function sideNavigate(direction){
   }
   if(s.view==='analysis')startCompare(s.subject,s.pool);
   if(s.view==='library')manage();
+  if(s.view==='templates')TemplateStudio.open();
   if(s.view==='preferences')settings(true);
   restoring=null;
 }

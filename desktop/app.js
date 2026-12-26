@@ -173,6 +173,7 @@ function closeDetail(manual=false){
   detailId++;
   $('detail').hidden=true;
   $('single').replaceChildren();
+  $('phraseState').replaceChildren();
   $('results').querySelector('.selected')?.classList.remove('selected');
   if(manual===true){showCodeNotice();recordView()}
 }
@@ -277,10 +278,11 @@ function details(row,button){
   showPeers(row,b);
   $('other').dataset.code=row.code;
   $('phraseInfo').hidden=!row.phrase;
+  showPhraseSwitch(row,b);
   if(row.phrase){
     const info=row.phrase;
     $('origin').textContent=b.file+' · '+(b.isSystem?'第 '+row.line+' 项 · 只读':'第 '+row.line+' 行');
-    $('phraseInfo').textContent=phraseDescription(b,info);
+    $('phraseInfo').textContent=phraseDescription(b,info,!$('phraseState').hidden);
   }
   fitDetailWord();
   $('word').scrollTop=$('detail').scrollTop=0;
@@ -317,7 +319,12 @@ function render(result,marks){
     }
     button.title=row.word+' · '+row.code+' · '+(b.isPhrase?phraseDescription(b,row.phrase):b.name);
     button.onclick=e=>rowClick(e,row,button);
-    fragment.append(selectable(button,row,b));
+    const line=selectable(button,row,b);
+    if(resultColumns.includes('status')&&canSwitchPhrase(row,b)){
+      button.querySelector('[data-col=status]').classList.add('withSwitch');
+      line.append(phraseSwitch(row,b,false));
+    }
+    fragment.append(line);
   }
   if(!result.rows.length) fragment.append(node('div',Object.hasOwn(otherLabels,scope)?otherEmpty():
     books.length?(phraseMode()?'当前范围内没有匹配的短语':'当前范围内没有匹配的词条'):'没有读取到词库，请在设置中核对路径。','empty'));
@@ -326,6 +333,7 @@ function render(result,marks){
   updateSelection();
   $('results').scrollTop=0;
   restoreResults(result,marks);
+  focusPhraseSwitch();
   finishNavigation();
 }
 function warn(text,state='warn'){
@@ -348,6 +356,7 @@ function schedulePhraseRefresh(){
 document.addEventListener('close',schedulePhraseRefresh,true);
 bridge.addEventListener('message',({data:m})=>{
   if(m.id)return;
+  if(m.templateData!==undefined||m.templateError){Templates.load(m);return}
   if(m.hostPhrasesChanged){
     pendingPhraseRefresh=true;
     return;
@@ -425,6 +434,7 @@ bridge.addEventListener('message',({data:m})=>{
     // 保存也会自动搜索一次，在它发起后再显示本次结果。
     $('notice').textContent=m.status||'';
     $('notice').hidden=!m.status;
+    Templates.afterSave(m);
   }
   if(m.op==='search'&&m.ticket===ticket) render(m.result,m.marks);
   if(m.op==='detail'&&m.ticket===detailId){
@@ -488,6 +498,7 @@ document.addEventListener('keydown',e=>{
     if(columnDrag)columnDrag.cancel();
     else if(pendingExit)stayInSettings();
     else if(!$('preferences').hidden)settings(false);
+    else if(!$('templates').hidden)TemplateStudio.back();
     else if($('browse').hidden)switchPage('browse');
     else if(!$('detail').hidden)closeDetail(true);
     else if($('query').value)$('clear').click();

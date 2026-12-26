@@ -45,7 +45,7 @@ function columnPlan(view,row,keys,factors){
   const em=compact?Math.min(unit,width*.042):unit;
   const widths=keys.includes('action')?shadowWidths:keys.includes('uses')?tempWidths:defaultWidths;
   const minimum={action:Math.max(5.2*unit,6*em),position:4*em,uses:3.7*em,lastUsed:10.4*em,idle:5.6*em,word:3.2*em,code:3.2*em,weight:(compact?3.6:4.5)*em,
-    book:(keys.includes('status')?3.7:5.2)*em,status:4.6*em};
+    book:(keys.includes('status')?3.7:5.2)*em,status:compact?Math.max(59,4.6*em):5.35*em};
   // 先算未手动调整的基准宽度，窄窗只为达到下限的列预留空间。
   let space=width-inset,remaining=keys.slice();
   const base={};
@@ -60,11 +60,13 @@ function columnPlan(view,row,keys,factors){
     remaining=remaining.filter(k=>!fixed.includes(k));
   }
   const sizes=keys.map(k=>Math.max(minimum[k],base[k]*factors[k]));
-  return {base,minimum,sizes,inset};
+  return {base,minimum,sizes,inset,status:keys.indexOf('status'),left:parseFloat(style.paddingLeft),gap};
 }
-function applyColumnPlan(style,{sizes,inset}){
+function applyColumnPlan(style,{sizes,inset,status,left,gap}){
   style.setProperty('--columns',sizes.map(px=>px+'px').join(' '));
   style.setProperty('--table-width',(inset+sizes.reduce((a,b)=>a+b,0))+'px');
+  // 开关与整行按钮平级。列拖动、缩放时跟随同一份列宽计算。
+  if(status>=0)style.setProperty('--phrase-switch-x',(left+sizes.slice(0,status).reduce((x,w)=>x+w+gap,0))+'px');
 }
 function sizeColumns(factors=columnWidths(prefs[widthsKey()])){
   if(!resultColumns.length)return;

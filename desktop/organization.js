@@ -7,7 +7,7 @@ const assignable=b=>['main','sub','localExt'].includes(b.origin);
 const copyNote=b=>b.duplicateFiles.length?'已合并 '+b.duplicateFiles.length+' 份相同副本':'';
 const bookCaption=b=>[b.name,b.file,b.hasOverride?'用户覆盖生效，内置版本未加载':'',copyNote(b),b.locked?'已设为只读':b.canManageTemp?'可转移、删除':!b.canEdit&&!b.canManageRecords?'只读':'',b.enabled===false?'已停用':''].filter(Boolean).join(' · ');
 let pendingOrg=null,orgTimer;
-const organizationBusy=()=>!!pendingOrg||$('organizer').open||$('dataDialog').open||$('editExit').open;
+const organizationBusy=()=>!!pendingOrg||!!pendingLibrary||$('organizer').open||$('dataDialog').open||$('editExit').open||$('templateDialog').open||!$('templateStudio').hidden;
 function normalizeOrganization(p){
   if(!p.categories||typeof p.categories!=='object'||Array.isArray(p.categories))p.categories={};
   if(!Array.isArray(p.folders)){

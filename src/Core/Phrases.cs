@@ -41,6 +41,11 @@ public sealed class PhraseInfo
         'n'=>"\n",'r'=>"\r",'t'=>"\t",_=>"\\"
     });
     internal static string Encode(string text)=>text.Replace("\\","\\\\").Replace("\t","\\t").Replace("\r","\\r").Replace("\n","\\n");
+    // 命令及内插表达式的反斜杠由清风表达式解析器处理，不能再按普通短语解码一次。
+    private static readonly Regex Expression=new(@"^\s*\$(?:CC1?|AA|SS)\s*\(|(?<![\\$])\{\s*[a-zA-Z][\w.]*\s*(?:\(|\})");
+    internal static string PhraseText(string value)=>Expression.IsMatch(value)?value:Decode(value);
+    private static string EncodeText(string value)=>Expression.IsMatch(value)
+        ?value.Replace("\t","\\t").Replace("\r","\\r").Replace("\n","\\n"):Encode(value);
     internal static string CheckWeight(string weight)
     {
         if(!int.TryParse(weight,out int value)||value<0||value>10000)
@@ -52,7 +57,7 @@ public sealed class PhraseInfo
         if(string.IsNullOrWhiteSpace(change.word)||change.word.Length>10000||change.word.IndexOf('\0')>=0)
             throw new InvalidDataException("请填写短语内容，最多 10000 个字符且不能含空字符。");
         if(change.position<0)throw new InvalidDataException("短语顺序须为非负整数。");
-        var basic=string.Join("\t",Encode(change.word),CheckWeight(change.weight.Trim()),change.position.ToString(),change.enabled?"1":"0");
+        var basic=string.Join("\t",EncodeText(change.word),CheckWeight(change.weight.Trim()),change.position.ToString(),change.enabled?"1":"0");
         if(target.origin=="phraseLib")return basic;
         return basic+"\t"+Encode(old?.phrase?.category??"")+"\t"+(system||old?.phrase?.overrides==true?"1":"0");
     }
@@ -230,7 +235,7 @@ public sealed partial class Catalog
             if(f.Length!=(library?5:7)||!int.TryParse(f[3],out int position)||f[4] is not ("0" or "1")||
                 !library && f[6] is not ("0" or "1")||f[0]==""||f[1]=="")
             {skipped++;continue;}
-            book.Entries.Add(new Entry(book,i+1,PhraseInfo.Decode(f[1]),f[0],f[2]){
+            book.Entries.Add(new Entry(book,i+1,PhraseInfo.PhraseText(f[1]),f[0],f[2]){
                 phrase=new PhraseInfo{position=position,enabled=f[4]=="1",category=library?"":PhraseInfo.Decode(f[5]),overrides=!library&&f[6]=="1"}
             });
         }

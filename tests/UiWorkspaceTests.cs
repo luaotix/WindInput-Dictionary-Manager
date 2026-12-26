@@ -36,6 +36,16 @@ partial class MainWindow
             await app.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
         }
         await Expect("!loading&&!$('results').inert&&currentRows.length>0");
+        File.AppendAllText(Path.Combine(app.TestUser,"data/schemas/english/en.dict.yaml"),
+            "LongExample\t"+new string('a',33)+"\n");
+        await Run("$('refresh').click()");
+        await Expect("!loading&&!$('results').inert&&currentRows.some(r=>r.word==='LongExample')&&$('codeNotice').hidden");
+        await Run("$('query').value='LongExample';search()");
+        await Expect("!$('results').inert&&currentRows.length===1&&$('codeNotice').hidden");
+        await Run("$('results').querySelector('button').click()");
+        await Expect("$('codeDetails').innerText.includes('最多 32 个字符')&&$('codeNotice').hidden");
+        await Run("$('clear').click()");
+        await Expect("!$('results').inert&&currentRows.length>1");
         int dpi=(int)GetDpiForWindow(shell.Handle);
         shell.ClientSize=new System.Drawing.Size(1340*dpi/96,900*dpi/96);
         var main=Path.Combine(app.TestUser,"data/phrases.dict.yaml");

@@ -10,7 +10,8 @@ static partial class Tests
         // 这些字符串只作为短语内容读写，程序路径和方案 ID 均为合成数据。
         const string plan="""$CC("演示 \"晨间\"", proc.run("C:\\Example\\Theme Manager\\WTM.exe", "--run-plan", "0abc1234", show="hidden"))""";
         const string command="""$cmd("C:\\Example\\Theme Manager\\WTM.exe" --run-plan ab09ff01) $Y-$M-$D""";
-        string Row(string code,string value)=>code+"\t"+value.Replace("\\","\\\\")+"\t1000\t3\t1\t\t0\r\n";
+        // 清风 0.137 的 phrase.add 将 $CC 中的反斜杠原样写入文件。
+        string Row(string code,string value)=>code+"\t"+(value==plan?value:value.Replace("\\","\\\\"))+"\t1000\t3\t1\t\t0\r\n";
         string start="\uFEFF---\r\ncolumns: [code,text,weight,position,enabled,category,overrides_system]\r\nwind: {kind: phrases, escape: true}\r\n...\r\n"+
             Row("testplan",plan)+"# 保留注释\r\n";
         string end=Row("testcmd",command);
@@ -41,6 +42,13 @@ static partial class Tests
         store.Save(data,new Change{action="restore",backup=edit});
         data=VerifyLinks(Row("note","邻行"));
         var links=Pick(data,book,"testplan").Concat(Pick(data,book,"testcmd")).ToArray();
+        var toggle=new Change{action="phraseEnabled",rows=Pick(data,book,"testplan"),enabled=false};
+        store.Save(data,toggle);
+        var disabled=start.Replace("\t1000\t3\t1\t\t0","\t1000\t3\t0\t\t0")+Row("note","邻行")+end;
+        Check(File.ReadAllBytes(main).SequenceEqual(System.Text.Encoding.UTF8.GetBytes(disabled)),"单条停用只改开关列");
+        store.Save(Load(),new Change{action="restore",backup=store.History().First().id});
+        data=VerifyLinks(Row("note","邻行"));
+        ExpectFailure<InvalidOperationException>(()=>store.Save(data,new Change{action="phraseEnabled",rows=links}),"请选择要操作");
         store.Save(data,new Change{action="move",target=other.id,rows=links});
         var moved=Load().Books[other.id].Entries;
         Check(moved.Select(r=>r.word).SequenceEqual(new[]{plan,command})&&
@@ -108,6 +116,11 @@ static partial class Tests
         var system=new[]{new RowId{book=group.id,line=entry.line}};
         var update=command switch {
             "create"=>new Change{action="createLibrary",name="示例分库"},
+            "template"=>new Change{action="add",target=library!.id,code="wdmtpl",weight="1800",
+                word="""$CC("样例 \"文集\"", type("C:\\new\\text\n下行\t例子"))"""},
+            "templateMain"=>new Change{action="move",target=main.id,rows=Pick(c,library!,"wdmtpl")},
+            "templateOff"=>new Change{action="phraseEnabled",enabled=false,rows=Pick(c,library!,"wdmtpl")},
+            "templateOn"=>new Change{action="phraseEnabled",enabled=true,rows=Pick(c,main,"wdmtpl")},
             "insert"=>new Change{action="add",target=library!.id,word="测试\n多行\t内容\\",code="wdmnew",weight="5200",position=3},
             "toMain"=>new Change{action="move",target=main.id,rows=Pick(c,library!,"wdmnew")},
             "toLib"=>new Change{action="move",target=library!.id,rows=Pick(c,main,"wdmnew")},
@@ -167,6 +180,7 @@ static partial class Tests
         Check(c.Search(Group(c).id.ToString(),"",false,0,sort:"status").rows.Select(r=>r.phrase!.issue)
             .SequenceEqual(new[]{"整组停用","其他平台"}),"系统组与平台标记");
         var system=Pick(c,Group(c),"day");
+        ExpectFailure<InvalidOperationException>(()=>store.Save(c,new Change{action="phraseEnabled",rows=system,enabled=false}),"请选择可编辑");
         Apply(new Change{action="systemEnabled",rows=system,enabled=false});
         c=Load();
         Check(File.ReadAllText(mainFile).Contains("day\t今天\t1100\t2\t0\t\t1")&&
@@ -191,6 +205,16 @@ static partial class Tests
         var lib=Library(c);
         Apply(new Change{action="add",target=lib.id,code="msg",word="换行\n制表\t和\\",weight="0",position=9,enabled=false});
         Check(File.ReadAllLines(file).Last()=="msg\t换行\\n制表\\t和\\\\\t0\t9\t0","五列写入");
+        var atOff=Load();
+        var changeEnabled=new Change{action="phraseEnabled",rows=Pick(atOff,lib,"msg"),enabled=true};
+        var initialFile=File.ReadAllBytes(file);
+        File.AppendAllText(file,"# 外部修改\n");
+        ExpectFailure<IOException>(()=>store.Save(atOff,changeEnabled),"已被其他程序改动");
+        File.WriteAllBytes(file,initialFile);
+        Apply(changeEnabled);
+        Check(File.ReadAllLines(file).Last()=="msg\t换行\\n制表\\t和\\\\\t0\t9\t1","分库仅启用单条");
+        Undo();
+        Check(File.ReadAllBytes(file).SequenceEqual(initialFile),"分库单条开关撤销");
         Apply(new Change{action="move",target=Main(c).id,rows=Pick(Load(),lib,"msg")});
         Check(File.ReadAllLines(mainFile).Last().EndsWith("\t0\t9\t0\t\t0")&&Library(Load()).count==0,"跨库保留附加信息");
         Undo();

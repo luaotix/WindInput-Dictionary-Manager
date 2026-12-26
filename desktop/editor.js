@@ -128,6 +128,7 @@ function lock(open,quick=false){
 }
 function cancelEditor(){
   if(saving)return;
+  Templates.resetEditor();
   previewSequence++;
   historyTicket++;
   actionOpen='';
@@ -185,7 +186,7 @@ function describe(rows){
   for(const r of rows) groups.set(r.book,(groups.get(r.book)||0)+1);
   $('fields').append(node('p','共 '+number(rows.length)+' 条 · '+[...groups].map(([id,n])=>books[id].name+' '+n+' 条').join('、')));
 }
-async function openEditor(action,rows,recordOptions=null){
+async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
   if(loading||editing)return;
   if(mixedRows(rows))return warn('请将普通词条和短语分开操作。');
   const phrases=phraseRows(rows);
@@ -275,7 +276,8 @@ async function openEditor(action,rows,recordOptions=null){
       const label=word.previousElementSibling;
       code.previousElementSibling.before(label,word);
     }
-    const weight=field('editWeight','权重（0 至 10000）',first?.weight??(Number(defaultWeight())>=0&&Number(defaultWeight())<=10000?defaultWeight():'1000'));
+    const weight=field('editWeight','权重',first?.weight??(Number(defaultWeight())>=0&&Number(defaultWeight())<=10000?defaultWeight():'1000'));
+    weight.title='0 到 10000，数值越大越靠前';
     const position=field('phrasePosition','顺序',info?.position??0);
     const enabled=field('phraseEnabled','状态',info?.enabled===false?'0':'1',[['1','启用'],['0','停用']]);
     position.type='number';position.min='0';position.max='2147483647';position.required=true;
@@ -283,10 +285,21 @@ async function openEditor(action,rows,recordOptions=null){
       word.readOnly=code.readOnly=true;
       fields.append(node('p','这是对系统短语的覆盖，仅调整权重、顺序和状态。'));
     }
+    const form=!supplement&&!info?.overrides?Templates.editor({word,code,target,weight,position,enabled,first},phraseOptions):null;
+    const options=node('div',null,'phraseOptions');
+    position.title='权重相同时，顺序较小的短语靠前';
+    for(const el of [weight,position,enabled]){
+      const cell=node('div');
+      cell.append(el.previousElementSibling,el);
+      options.append(cell);
+    }
+    fields.append(options);
     const original=word.value;
     buildChange=(preview=false)=>{
       if(!position.validity.valid){if(!preview)position.reportValidity();return null}
-      return {...base,target:target?Number(target.value):first.book,word:first&&word.value===original?first.word:word.value,code:code.value,weight:weight.value,position:position.valueAsNumber,enabled:enabled.value==='1'};
+      const value=form?form.read(preview):word.value;
+      if(value===null)return null;
+      return {...base,target:target?Number(target.value):first.book,word:first&&value===original?first.word:value,code:code.value,weight:weight.value,position:position.valueAsNumber,enabled:enabled.value==='1'};
     };
     (info?.overrides?weight:code).focus();
   }else if(adding||action==='edit'){
@@ -351,7 +364,7 @@ async function openEditor(action,rows,recordOptions=null){
     apply.disabled=true;
     fields.append(node('p','正在读取本机备份……'));
   }
-  if(action!=='restore')fields.append(node('p','保存前自动备份涉及的词库。'));
+  if(action!=='restore'&&!$('templateSelect'))fields.append(node('p','保存前自动备份涉及的词库。'));
   initialFields=editorValues();
 }
 function showHistory(history){
@@ -393,6 +406,7 @@ function saveEditor(){
   if(!change)return;
   stopAdditionCheck();
   if(change.action==='add')rememberAdd(change);
+  if($('templateSelect')&&change.action==='add')Templates.submitted();
   busy(true);
   editorFailure().dataset.state='';
   editorFailure().textContent='正在保存……';
@@ -426,6 +440,7 @@ function editorMessage(m){
     return true;
   }
   if(m.saveError||m.error&&editing){
+    Templates.saveFailed();
     busy(false);
     const failure=editorFailure();
     failure.dataset.state='error';

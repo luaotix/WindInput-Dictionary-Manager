@@ -255,6 +255,7 @@ public sealed partial class Storage
                 "createBook"=>"新建用户分库", "renameBook"=>"重命名用户分库", "deleteBook"=>"删除用户分库", "bookSettings"=>"修改词库开关",
                 "createLibrary"=>"新建短语分库", "deleteLibrary"=>"删除短语分库", "renameLibrary"=>"重命名短语分库",
                 "phraseSettings"=>"修改短语开关或方案范围", "systemEnabled"=>"修改系统短语状态", "systemReset"=>"还原系统短语",
+                "phraseEnabled"=>c.enabled?"启用短语":"停用短语",
                 "useBuiltIn"=>"恢复使用内置词库", "delete"=>"删除词条", "restore"=>"恢复备份", _=>throw new InvalidOperationException("未知操作。")
             };
             bool manage=Catalog.Management(c.action);
@@ -352,6 +353,7 @@ public sealed partial class Storage
             finally { if (wind!=null) warning=wind.End(saved); }
             if (error!=null) throw new InvalidOperationException(error.Message+" "+warning,error);
             var summary=phraseMove?$"已移动 {c.rows.Length} 条短语到「{catalog.Books[c.target].name}」。":
+                c.action is "phraseEnabled" or "systemEnabled"?(c.enabled?"已启用这条短语。":"已停用这条短语。"):
                 c.action=="add"&&(c.Added>1||c.Skipped>0||c.supplementLine!=0)
                 ? $"新增 {c.Added} 条"+(c.Skipped>0?$"，跳过重复 {c.Skipped} 条":"")+"。" : "";
             if (warning!="") return summary+"文件已保存。"+warning;

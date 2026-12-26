@@ -11,8 +11,8 @@ internal static class DictionaryView
 #else
     private const string Channel="预览版";
 #endif
-    private static readonly string[] Styles={"components","style","editor","library","interaction","organization","domains","preferences","phrases","overrides","inspection"};
-    private static readonly string[] Scripts={"typography","components","bridge","app","preferences","settings","editor","addition","library","columns","interaction","organization","domains","phrases","libraries","overrides","data","temporary","resume","shortcuts","inspection"};
+    private static readonly string[] Styles={"components","style","editor","library","interaction","organization","domains","preferences","phrases","overrides","inspection","templates"};
+    private static readonly string[] Scripts={"typography","components","bridge","app","preferences","settings","editor","addition","library","columns","interaction","organization","domains","phrases","libraries","overrides","data","temporary","resume","templateModel","templates","templateStudio","shortcuts","inspection"};
 
     private static Stream Open(string directory,string file)
     {

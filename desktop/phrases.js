@@ -6,10 +6,12 @@ function compatibilityMessage(m){
     finishDomainChange();
     if(pendingExit)stayInSettings();
     $('versionDraft').hidden=!settingsDraft||!(dirtySettings()||pathsEdited());
+    if(pendingLibrary?.quickSwitch)finishPhraseSwitch(false);
     pendingLibrary=pendingOverride=pendingOrg=null;
     if(quickSaving)receiveAdd({saveError:m.incompatible});
     if(saving)busy(false);
     pendingAdd=null;
+    Templates.saveFailed();
     $('organizer').inert=false;
     $('domainNote').textContent='';
     $('versionInstall').value=m.install;
@@ -155,12 +157,12 @@ function phraseStatus(info,inspection){
   cell.title=Array.from(cell.children,el=>el.textContent).join(' · ')||'启用';
   return cell;
 }
-function phraseDescription(book,info){
+function phraseDescription(book,info,showingSwitch=false){
   const schema=phraseSchemas.find(s=>s.id===activeSchema);
   const state=info.overrideEnabled??info.enabled;
   const platform={windows:'Windows',desktop:'桌面端',mobile:'移动端',macos:'macOS',linux:'Linux'}[info.platform]||info.platform;
   const summary=[book.name,book.enabled===false?'整'+(book.isSystem?'组':'库')+'停用':'',
-    state?'单条启用':'单条停用','顺序 '+info.position,info.overrides?'覆盖系统短语':'',
+    showingSwitch?'':state?'单条启用':'单条停用','顺序 '+info.position,info.overrides?'覆盖系统短语':'',
     info.overrideEnabled!=null?'已被默认库覆盖':'',info.category,platform];
   if(schema){
     if(!schema.enabled)summary.push(schema.name+'方案未加载短语');
@@ -169,23 +171,66 @@ function phraseDescription(book,info){
   }
   return summary.filter(Boolean).join(' · ');
 }
+// 开关只控制单条记录。分库、分组和方案的生效范围由各自设置控制。
+function canSwitchPhrase(row,b){
+  if(!row.phrase)return false;
+  return b.origin==='systemPhrase'?row.phrase.windows&&books.some(x=>x.origin==='userPhrase'&&x.editable):
+    b.editable&&(b.origin==='userPhrase'||b.origin==='phraseLib');
+}
+let pendingSwitchFocus=null;
+function phraseSwitch(row,b,detail){
+  const info=row.phrase,enabled=info.overrideEnabled??info.enabled,system=b.origin==='systemPhrase';
+  const el=node('button',null,'phrasePower');
+  el.type='button';
+  el.setAttribute('role','switch');
+  el.setAttribute('aria-checked',String(enabled));
+  el.setAttribute('aria-label','启用短语 '+row.code+' · '+row.word.slice(0,60));
+  el.title=(enabled?'停用':'启用')+'此条，立即保存。'+(system||info.overrides?'在默认库中覆盖同编码、同内容的系统短语。':'')+
+    '分库、分组和方案设置保持不变。';
+  if(detail)el.id=system?'systemEnabled':'phraseEnabledSwitch';
+  el.onclick=e=>{
+    if(!el.isConnected||editing||loading||operationBusy()||organizationBusy()||$('results').inert||!currentRows.includes(row))return;
+    if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey||e.detail>1)return;
+    saveLibrary({action:system?'systemEnabled':'phraseEnabled',enabled:!enabled,rows:[{book:b.id,line:row.line}]},
+      {button:el,detail,keyboard:e.detail===0,book:b.identity,line:row.line,mark:renderedMarks[currentRows.indexOf(row)]});
+  };
+  return el;
+}
+function showPhraseSwitch(row,b){
+  const state=$('phraseState');
+  state.replaceChildren();
+  state.hidden=!canSwitchPhrase(row,b);
+  if(state.hidden)return;
+  const active=row.phrase.overrideEnabled??row.phrase.enabled;
+  state.append(node('span',active?'单条启用':'单条停用'),phraseSwitch(row,b,true));
+  if(b.origin==='systemPhrase')state.append(node('small','开关写入默认库，覆盖同码同内容的系统短语。'));
+}
+function finishPhraseSwitch(saved){
+  const target=pendingLibrary.quickSwitch;
+  $('browse').inert=$('sidebar').inert=false;
+  target.button.removeAttribute('aria-busy');
+  if(!target.keyboard)return;
+  if(saved)pendingSwitchFocus=target;
+  else target.button.focus({preventScroll:true});
+}
+function focusPhraseSwitch(){
+  const target=pendingSwitchFocus;
+  pendingSwitchFocus=null;
+  if(!target)return;
+  const index=currentRows.findIndex((r,i)=>rowBook(r).identity===target.book&&r.line===target.line&&renderedMarks[i]===target.mark);
+  if(index<0)return;
+  const field=target.detail?$('phraseState'):$('results').children[index];
+  field.querySelector('.phrasePower')?.focus({preventScroll:true});
+}
 function systemActions(row,b,bar){
-  const info=row.phrase;
-  if(!info.windows){bar.append(node('span','此短语仅适用于其他平台。'));return}
-  if(!books.some(x=>x.origin==='userPhrase'&&x.editable)){bar.append(node('span','默认库不可写，无法保存覆盖记录。'));return}
-  const turnOn=!(info.overrideEnabled??info.enabled);
-  function action(reset){
-    const label=reset?'恢复原值':turnOn?'启用此条':'停用此条';
-    const button=node('button',label,'wt-btn control');
-    button.id=reset?'systemReset':'systemEnabled';
-    button.onclick=()=>{
-      const body=libraryDialog(label,label,()=>saveLibrary({action:button.id,rows:[{book:b.id,line:row.line}],enabled:turnOn}));
-      body.append(node('p',row.code+' · '+row.word),node('p',reset?
-        '将删除默认库中的这条覆盖记录。启用状态、权重和顺序都会恢复为系统原值。':
-        '修改将保存在默认库中，适用于同编码、同内容的系统短语。分组和输入方案的开关保持不变。'));
-    };
-    bar.append(button);
-  }
-  action(false);
-  if(info.overrideEnabled!=null)action(true);
+  if(!row.phrase.windows){bar.append(node('span','此短语仅适用于其他平台。'));return}
+  if(!canSwitchPhrase(row,b)){bar.append(node('span','默认库不可写，无法保存覆盖记录。'));return}
+  if(row.phrase.overrideEnabled==null)return;
+  const reset=node('button','恢复原值','wt-btn control');
+  reset.id='systemReset';
+  reset.onclick=()=>{
+    const body=libraryDialog('恢复原值','恢复原值',()=>saveLibrary({action:'systemReset',rows:[{book:b.id,line:row.line}]}));
+    body.append(node('p',row.code+' · '+row.word),node('p','将删除默认库中的这条覆盖记录。启用状态、权重和顺序都会恢复为系统原值。'));
+  };
+  bar.append(reset);
 }

@@ -51,6 +51,7 @@
     <button id="overrideDetails" class="wt-btn quiet link" hidden>覆盖详情</button>
     <button id="compareCurrent" data-key-label="对比此库" data-icon="compare" hidden>对比此库</button>
     <div id="libraryTools" hidden>
+      <button id="templateOpen" class="wt-btn quiet link" data-icon="grid" hidden>模板</button>
       <button id="newLibrary" class="wt-btn quiet link">＋ 新建分库</button>
       <button id="manageLibraries" class="wt-btn quiet link" data-icon="gear">短语管理</button>
     </div>
@@ -101,6 +102,7 @@
       <div id="codeDetails" hidden></div>
       <div id="tempInfo" hidden></div>
       <p id="adjustmentInfo" hidden></p>
+      <div id="phraseState" hidden></div>
       <p id="phraseInfo" hidden></p>
       <div id="single"></div>
       <section id="codePeers" hidden></section>
@@ -111,10 +113,27 @@
       <div class="line"><h2 id="editTitle"></h2><button id="cancel" data-icon="close" aria-label="取消"></button></div>
       <div id="fields"></div>
       <div id="failure" class="wt-notice" data-state="error" role="alert"></div>
-      <div class="buttons"><button id="abandon">取消</button><button id="apply" class="wt-btn primary">保存</button></div>
+      <div class="buttons"><button id="abandon">取消</button><button id="saveNext" class="wt-btn control" hidden>保存并继续</button><button id="apply" class="wt-btn primary">保存</button></div>
     </section>
   </div>
 </main>
+<main id="templates" hidden>
+  <div id="templateCatalog">
+    <div class="tplBar">
+      <button id="templateBack" data-icon="left" aria-label="返回短语"></button>
+      <h1>短语模板</h1>
+      <label class="search"><span data-icon="search"></span><input id="templateQuery" type="search" placeholder="搜索用途，例如 日期、打开网址" aria-label="搜索模板" autocomplete="off" spellcheck="false"></label>
+      <button id="templateNew" class="wt-btn primary">＋ 新建模板</button>
+    </div>
+    <div class="tplLayout">
+      <nav id="templateList" class="autoScroll" aria-label="我的模板和预制模板"></nav>
+      <section id="templateDetail" class="wt-pane autoScroll"></section>
+      <section id="templateStudio" class="wt-pane autoScroll" hidden></section>
+    </div>
+  </div>
+  <div id="templateNotice" class="wt-notice" data-state="error" role="alert"></div>
+</main>
+<dialog id="templateDialog" aria-labelledby="templateDialogTitle"></dialog>
 <main id="library" hidden>
   <div class="heading"><h1>词库管理</h1><span id="bookCount"></span><button id="toCompare" class="wt-btn control" data-icon="compare">词库对比</button></div>
   <div id="organizeBar">

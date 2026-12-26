@@ -92,6 +92,8 @@ static partial class Tests
         ProfileLocation Open()=>new ProfileLocation(app,old);
         Check(Open().Active==Path.Combine(app,"Data"),"新用户数据目录");
         Save(old,"window.json","{}");
+        const string templateJson="""{"templates":[],"defaults":{},"recent":[]}""";
+        Save(old,"phrase-templates.json",templateJson);
         Save(old,"WebView2/lock","运行锁");
         Save(old,"Backups/旧记录/0.bak","原件");
         Save(old,"Backups/旧记录/backup.json","{}");
@@ -152,6 +154,7 @@ static partial class Tests
             if(File.Exists(copy))File.SetAttributes(copy,FileAttributes.Normal);
         }
         Check(Open().Active==dest&&Open().Pending==""&&File.ReadAllText(Path.Combine(dest,"appearance.json"))=="新偏好"&&
+            File.ReadAllText(ProfileFormat.TemplatePath(dest))==templateJson&&
             File.ReadAllText(Path.Combine(dest,"Backups/旧记录/0.bak"))=="原件"&&!Directory.Exists(Path.Combine(dest,"WebView2"))&&
             File.Exists(Path.Combine(old,"window.json")),"迁移与回退副本");
         Directory.Move(dest,dest+"离线");

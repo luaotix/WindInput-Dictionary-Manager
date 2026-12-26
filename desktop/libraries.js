@@ -1,5 +1,6 @@
 let pendingLibrary=null;
 function updateLibraryTools(phrases){
+  $('templateOpen').hidden=!phrases;
   const b=books[+scope];
   const ordinary=b?.origin==='sub'||scope==='all'||scope==='pending'||customGroup(scope);
   $('libraryTools').hidden=!phrases&&!ordinary;
@@ -15,12 +16,18 @@ function libraryDialog(title,saveLabel,action){
   if(body)$('organizer').classList.add('libraryDialog');
   return body;
 }
-function saveLibrary(change){
+function saveLibrary(change,quickSwitch=null){
   if(pendingLibrary||loading||saving)return;
   const current=books[change.target];
-  pendingLibrary={change,original:current?.identity};
-  $('organizer').inert=true;
-  $('organizerError').textContent='正在保存……';
+  pendingLibrary={change,original:current?.identity,template:$('libraryTemplate')?.value,quickSwitch};
+  if(quickSwitch){
+    savePosition();
+    $('browse').inert=$('sidebar').inert=true;
+    quickSwitch.button.setAttribute('aria-busy','true');
+  }else{
+    $('organizer').inert=true;
+    $('organizerError').textContent='正在保存……';
+  }
   post('save',{revision,change});
 }
 $('organizer').addEventListener('cancel',e=>{if(pendingLibrary)e.preventDefault()});
@@ -31,8 +38,13 @@ function libraryActionMessage(m){
   }
   if(!pendingLibrary)return false;
   if(m.saveError||m.error){
-    $('organizer').inert=false;
-    $('organizerError').textContent=m.saveError||m.error;
+    if(pendingLibrary.quickSwitch){
+      finishPhraseSwitch(false);
+      warn(m.saveError||m.error,'error');
+    }else{
+      $('organizer').inert=false;
+      $('organizerError').textContent=m.saveError||m.error;
+    }
     pendingLibrary=null;
     return true;
   }
@@ -40,10 +52,16 @@ function libraryActionMessage(m){
 }
 function finishLibraryAction(){
   if(!pendingLibrary)return;
-  const {change,original}=pendingLibrary;
+  if(pendingLibrary.quickSwitch){
+    finishPhraseSwitch(true);
+    pendingLibrary=null;
+    return;
+  }
+  const {change,original,template}=pendingLibrary;
   pendingLibrary=null;
   $('organizer').inert=false;
   $('organizer').close();
+  Templates.librarySaved(change,original,template);
   if(['createBook','renameBook','deleteBook'].includes(change.action)){
     const next=books.find(b=>b.origin==='sub'&&b.name===change.name);
     if(change.action!=='createBook'){
@@ -94,6 +112,7 @@ function libraryNameDialog(b,phrases=b?.isPhrase??phraseMode()){
     $('organizerError').textContent='';
   };
   input.oninput();
+  if(phrases&&!b)Templates.librarySelect(body);
   body.append(file,node('p',b?'将同步修改'+kind+'文件名，保留全部内容和启停设置。':
     phrases?'各输入方案共享短语分库，可在分库设置中指定适用方案。':
     domain.id==='pinyin'?'全拼和双拼共用此分库，默认都启用，可分别停用。':'新分库默认在'+domain.label+'方案中启用。'));
@@ -122,6 +141,7 @@ function manageLibrary(b){
   const off=new Set(initial);
   const canEdit=phrase?source.canConfigure:b.editable&&b.canConfigure;
   const body=libraryDialog(phrase?'短语管理':'分库管理','保存',()=>{
+    if(template&&!scopeChanged())return Templates.saveDefault(b,template.value);
     saveLibrary({action:phrase?'phraseSettings':'bookSettings',target:b.id,enabled:enable?.checked??true,offSchemas:[...off]});
   });
   if(!body)return;
@@ -166,8 +186,10 @@ function manageLibrary(b){
   }
   body.append(heading,area);
   const note=node('p');
+  const template=phrase&&!b.isSystem?Templates.librarySelect(body,b):null;
+  const scopeChanged=()=>!!((phrase&&enable.checked!==b.enabled)||off.size!==initial.length||initial.some(id=>!off.has(id)));
   const changed=()=>{
-    const dirty=(phrase&&enable.checked!==b.enabled)||off.size!==initial.length||initial.some(id=>!off.has(id));
+    const dirty=scopeChanged()||!!template&&template.value!==Templates.defaultId(b);
     save.disabled=!dirty||!canEdit;
     select.disabled=dirty;
     if(rename)rename.disabled=dirty;
@@ -198,6 +220,7 @@ function manageLibrary(b){
   }
   body.append(note);
   if(enable)enable.onchange=changed;
+  if(template)template.onchange=changed;
   changed();
   select.focus();
 }

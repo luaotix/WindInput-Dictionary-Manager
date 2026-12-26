@@ -9,6 +9,7 @@ static partial class Tests
     static void EncodingTests(string root)
     {
         CodeChecks(Path.Combine(root,"编码检查"));
+        BundledCodeNotices(Path.Combine(root,"内置编码提示"));
         const string file="data/pinyin/user.dict.yaml";
         var path=Path.Combine(root,file);
         var store=new Storage(root,root);
@@ -62,6 +63,34 @@ static partial class Tests
         File.WriteAllBytes(font,invalid);
         Check(!Typography.ReadFaces(font).Any(),"错误的名称表偏移不能读成可用字体");
         Console.WriteLine("Invalid text, BOM, extra fields, weight bounds, damaged frequency table and fonts passed.");
+    }
+
+    static void BundledCodeNotices(string root)
+    {
+        var code=string.Join(" ",Enumerable.Repeat("qing",30));
+        const string ext="schemas/pinyin/ext/示例.dict.yaml";
+        string original=$"短词\tduan ci\t1\n内置长句\t{code}\t0\n";
+        Save(root,"data/"+ext,original);
+        Save(root,"data/schemas/pinyin/cn_dicts/base.dict.yaml",$"基础长句\t{code}\t1\n");
+        Save(root,"data/pinyin/user.dict.yaml","正常\tzheng chang\t1\n");
+        Catalog Load()=>Catalog.Load(root,root);
+        Page Browse(Catalog data,string query="")=>data.Search("all",query,false,0,notices:CodeNotices.Empty);
+        var data=Load();
+        Check(Browse(data) is {total:4,pinned:0,notice:null}&&
+            Browse(data,"内置长句").rows.Single().inspection?.problem.Contains("128")==true,
+            "内置长编码不置顶，仍可查找并在详情核对长度");
+        Save(root,ext,original);
+        Check(Browse(Load()).pinned==0,"与内置原件相同的副本不重复提示");
+        Save(root,ext,original+$"覆盖新增\t{code}\t2\n");
+        Save(root,"data/pinyin/user.dict.yaml",$"个人长句\t{code}\t1\n");
+        Save(root,"data/schemas/pinyin/ext/异常.dict.yaml",$"异常长句\t{code}\u200b\t1\n");
+        data=Load();
+        Check(Browse(data,"覆盖新增").pinned==1&&Browse(data,"个人长句").pinned==1&&
+            Browse(data,"异常长句") is {pinned:1,notice.inspection.invisible:true}&&Browse(data,"基础长句").pinned==0,
+            "用户词库、修改过的覆盖文件和含零宽字符的内置编码仍提示");
+        var main=data.Books.Single(b=>b.origin=="main");
+        ExpectFailure<InvalidDataException>(()=>new Storage(root,root).Save(data,
+            new Change{action="add",target=main.id,word="新增长句",code=code}),"最多 128 个字符");
     }
 
     static void CodeChecks(string root)

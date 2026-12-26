@@ -20,6 +20,7 @@
   <ItemGroup Condition="'$(UiTest)' == 'true'">
     <Compile Include="../../tests/UiTest.cs" />
     <Compile Include="../../tests/UiWorkspaceTests.cs" />
+    <Compile Include="../../tests/TemplateUiTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\Wdm.Core.csproj" />

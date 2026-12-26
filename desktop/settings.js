@@ -258,10 +258,11 @@ $('exitSave').onclick=()=>{
 };
 function operationBusy(){
   return !!(savingOptions||changingPaths||changingDomain||quickSaving||saving||clearingCache||clearingBackups||
-    pendingOrg||pendingLibrary||pendingOverride);
+    pendingOrg||pendingLibrary||pendingOverride||Templates.writing);
 }
 // 嵌入时只隐藏工作区。编辑中的内容要保留在用户看得到的地方。
 function canHideWorkspace(){
+  if(!$('templateStudio').hidden)return false;
   if($('compatibility').open)return !changingPaths;
   if(operationBusy()||document.querySelector('dialog[open]')||pendingExit)return false;
   if(dirtyEditor()){
@@ -282,6 +283,8 @@ function guardWindowClose(){
   // 版本对话框是模态的，不能在它背后的设置页再要求一次确认。
   if($('compatibility').open)return false;
   if(operationBusy()||$('editExit').open||$('dataDialog').open)return true;
+  if($('templateDialog').open)return true;
+  if(!$('templateStudio').hidden)return TemplateStudio.guardClose();
   if($('organizer').open)return true;
   if(dirtyEditor()){
     $('editExit').showModal();
@@ -290,5 +293,5 @@ function guardWindowClose(){
   return guardSettings(()=>{saveWorkspace();post('closeEditor')},'close');
 }
 const settingsState=new MutationObserver(syncCaptionSettings);
-for(const el of [$('sidebar'),document.body,$('organizer'),$('dataDialog'),$('editExit')])
+for(const el of [$('sidebar'),document.body,$('organizer'),$('dataDialog'),$('editExit'),$('templateDialog')])
   settingsState.observe(el,{attributes:true,attributeFilter:['open','inert']});
