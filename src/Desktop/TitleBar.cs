@@ -38,6 +38,7 @@ partial class MainWindow
         UseVisualStyleBackColor = false, Margin = Padding.Empty
     };
     private readonly ToolTip _settingsTip = new();
+    private Icon? _captionIcon;
     private bool _settingsOpen;
     private int _frameDpi = 96;
     private int Dip(int value) => (value * _frameDpi + 48) / 96;
@@ -47,7 +48,7 @@ partial class MainWindow
     private void InitializeTitleBar()
     {
         DoubleBuffered = true;
-        Disposed += (_, _) => { _captionMask?.Dispose(); _settingsTip.Dispose(); };
+        Disposed += (_, _) => { _captionIcon?.Dispose(); _captionMask?.Dispose(); _settingsTip.Dispose(); };
         // 设置属于应用，使用可聚焦的按钮。右侧三个系统命令仍按非客户区处理。
         _settingsButton.FlatAppearance.BorderSize = 0;
         _settingsButton.Paint += PaintSettingsButton;
@@ -166,6 +167,12 @@ partial class MainWindow
         bool enabled = !SystemInformation.HighContrast && Application.RenderWithVisualStyles;
         if (_customFrame == enabled && !refresh) { InvalidateTitleBar(); return; }
         _frameDpi = (int)GetDpiForWindow(Handle);
+        int side = Dip(16);
+        if (enabled && Icon != null && _captionIcon?.Width != side)
+        {
+            _captionIcon?.Dispose();
+            _captionIcon = new Icon(Icon, side, side);
+        }
         _customFrame = enabled;
         workspace.UpdateCaption(enabled?_frameDpi:0);
         _hotButton = _pressedButton = 0;
@@ -324,8 +331,8 @@ partial class MainWindow
         if (!_customFrame || _windowTheme == null || width <= 1 || height <= 0) return;
         var palette = _palettes[_windowTheme];
         PaintTitleSurface(e.Graphics, new Rectangle(0, 0, width, height), palette);
-        int side = Dip(17);
-        if (Icon != null) e.Graphics.DrawIcon(Icon, new Rectangle(Dip(12), (height - side) / 2, side, side));
+        int side = Dip(16);
+        if (_captionIcon != null) e.Graphics.DrawIcon(_captionIcon, new Rectangle(Dip(12), (height - side) / 2, side, side));
         using var ink = new SolidBrush(palette[ContainsFocus ? "ink" : "muted"]);
         using var format = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
         e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;

@@ -89,9 +89,10 @@ partial class MainWindow : Form
 #endif
     {
         Text = WdmInfo.Name + " · " + WdmInfo.Version;
-        var icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        // 保留 ICO 的全部尺寸，供系统和自绘标题栏按 DPI 选用。
+        var icon=new Icon(Path.Combine(home,"desktop","app.ico"));
         Icon=icon;
-        Disposed+=(_,_)=>icon?.Dispose();
+        Disposed+=(_,_)=>icon.Dispose();
 #if UI_TEST
         profile = layoutProfile??Path.Combine(UiTestRun.Root,"profile");
 #else
