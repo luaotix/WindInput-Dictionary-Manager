@@ -26,6 +26,16 @@ WDM 也可以与 [清风输入法主题管理器（WTM）](https://github.com/lu
 
 首次打开时，WDM 会检测清风版本。使用自定义安装目录时，请在「设置 → 常规 → 词库位置」核对清风安装目录和用户数据目录。按 **Ctrl+F** 搜索，点击词条即可查看来源。
 
+## 清风输入法辅助工具
+
+这是我为[清风输入法](https://github.com/huanfeng/WindInput)开发的一系列开源辅助工具，围绕日常使用中的不同需求制作，均可独立运行，按需选用。
+
+| 工具 | 主要功能 |
+|---|---|
+| [WTM · 清风输入法主题管理器](https://github.com/luaotix/WindInput-Theme-Manager) | 主题预览、试打、分组管理、自动轮换与主题制作 |
+| **WDM · 清风输入法词库管理器**（当前项目） | 词条搜索、词库整理、编码编辑与短语管理 |
+| [清风万象模型更新器](https://github.com/luaotix/WindInput-Wanxiang-Updater) | 模型下载、更新、加载验证与权重调节 |
+
 ## 从源码运行
 
 构建需要 PowerShell 7 和 .NET SDK，首次还原依赖时需要访问 NuGet。在项目根目录运行以下命令即可启动开发预览版。
