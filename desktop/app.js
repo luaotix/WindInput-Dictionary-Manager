@@ -170,12 +170,17 @@ function navigation(){
   $('books').scrollTop=scroll;
 }
 function closeDetail(manual=false){
+  const point=manual&&$('wrapText').checked?resultAnchor():null;
   detailId++;
   $('detail').hidden=true;
   $('single').replaceChildren();
   $('phraseState').replaceChildren();
   $('results').querySelector('.selected')?.classList.remove('selected');
-  if(manual===true){showCodeNotice();recordView()}
+  if(manual===true){
+    showCodeNotice();
+    if(point){sizeColumns();alignResult(point)}
+    recordView();
+  }
 }
 function search(index=0,delay=0,position=null){
   // 聚焦搜索框或取消输入法组字时保留编码，清空或改搜才结束快捷加词。
@@ -252,6 +257,7 @@ new ResizeObserver(([entry])=>{
 }).observe($('detail'));
 function details(row,button){
   if(button.classList.contains('selected')) return closeDetail(true);
+  const point=$('wrapText').checked?resultAnchor(false,button.parentElement):null;
   closeDetail();
   button.classList.add('selected');
   showCodeNotice(row);
@@ -274,6 +280,7 @@ function details(row,button){
   $('matches').textContent='查询中……';
   rememberGeometry();
   $('detail').hidden=false;
+  if(point){sizeColumns();alignResult(point)}
   singleActions(row,b);
   showPeers(row,b);
   $('other').dataset.code=row.code;

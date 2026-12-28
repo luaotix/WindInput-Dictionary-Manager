@@ -361,6 +361,15 @@ static partial class Tests
         var englishCodes=new Pronunciation(root,null,en);
         Check(englishCodes.Suggest("OpenBook").code=="openbook"&&englishCodes.Suggest("OpenBook",false).code=="OpenBook"&&
             englishCodes.Suggest("ABC-123").code=="abc-123"&&englishCodes.Suggest(new string('X',33)).code=="","英文出码大小写及长度上限");
+        Check(englishCodes.Suggest("vibe coding").code=="vibecoding"&&
+            englishCodes.Suggest("Visual  Studio\u3000Code",false).code=="VisualStudioCode"&&
+            englishCodes.Suggest("Wi-Fi\u3000 6.0").code=="wi-fi6.0"&&
+            englishCodes.Suggest("A\u00a0B\u200bC").code=="a\u00a0b\u200bc","英文自动出码只去除半角和全角空格");
+        var boundary=new string('A',16)+" \u3000"+new string('B',16);
+        Check(englishCodes.Suggest(boundary).code.Length==32&&englishCodes.Suggest(boundary+"C").code==""&&
+            englishCodes.Suggest("A"+new string(' ',256)+"B").code=="ab","英文按去掉空格后的编码长度判断上限");
+        Check(en.InspectCode(0,"vibecoding")==null&&en.InspectCode(0,"vibe coding") is {error:false,cleaned:"vibecoding"}&&
+            p.InspectCode(0,"qing feng")==null,"英文手填空格仍提示，拼音音节分隔不提示");
         var spell=new Pronunciation(root,null,w);
         Check(spell.Suggest("中文").code=="khyy" && spell.Suggest("中文工").code=="kyaa" &&
             spell.Suggest("中文中文工").code=="kyka" && spell.Suggest("工").code=="aaaa","离线五笔取码");

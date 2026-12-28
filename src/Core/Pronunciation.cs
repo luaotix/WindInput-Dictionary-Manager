@@ -55,11 +55,14 @@ public sealed class Pronunciation
     public Reading Suggest(string word,bool lowercaseEnglishCode=true)
     {
         var r=new Reading();
-        if(string.IsNullOrWhiteSpace(word) || word.Length>256)return r;
+        if(string.IsNullOrWhiteSpace(word))return r;
         if(catalog?.Scheme=="english"){
-            if(word.Length<=32)r.code=lowercaseEnglishCode?word.ToLowerInvariant():word;
+            // 仅自动出码时合并英文词组，其他不可见字符留给编码检查。
+            var code=word.Replace(" ","").Replace("\u3000","");
+            if(code.Length<=32)r.code=lowercaseEnglishCode?code.ToLowerInvariant():code;
             return r;
         }
+        if(word.Length>256)return r;
         if(catalog?.Domain.table==true){
             var native=NativeCode(word);
             r.online=native.Length>0 && native.Length<=catalog.Domain.maxLength;

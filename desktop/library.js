@@ -174,7 +174,7 @@ function showReading(m){
   input.placeholder='请填写'+domain.codeLabel;
   if(input.id==='editCode'||addition?.quick)scheduleAdditionCheck();
   holder.replaceChildren();
-  const source=domain.id==='english'?(item.manual?'保留当前编码':settingsData.lowercaseEnglishCode?'英文小写编码':'沿用英文词条'):
+  const source=domain.id==='english'?(item.manual?'保留当前编码':settingsData.lowercaseEnglishCode?'英文小写编码':'保留原文大小写'):
     r.partial?'含未识别字符，请核对编码':r.online?'清风出码':domain.table?'本地码表':'本地拼音表';
   holder.append(node('span',r.code?source:'未取得编码，请手动填写'));
   if(r.choices.length)holder.append(node('span','多音字'));

@@ -69,6 +69,8 @@ public sealed partial class DictionaryWorkspace
         }
         if(r.defaultWeight.HasValue)next["defaultWeight"]=r.defaultWeight.Value;
         if(r.lowercaseEnglishCode.HasValue)next["lowercaseEnglishCode"]=r.lowercaseEnglishCode.Value;
+        if(r.wrapWords.HasValue)next["wrapWords"]=r.wrapWords.Value;
+        if(r.wrapPhrases.HasValue)next["wrapPhrases"]=r.wrapPhrases.Value;
         if(r.font!=null){
             if(!r.font.TryGetValue("size",out var size)||size is not int s||s is <12 or >20||
                !r.font.TryGetValue("points",out var points)||points is not int n||n is <10 or >72)
@@ -85,7 +87,8 @@ public sealed partial class DictionaryWorkspace
             next["shortcuts"]=keys;
         }
         if(r.limits!=null)next["limits"]=r.limits;
-        var editGlobal=r.startup!=null||r.limits!=null||r.uiTheme!=null||r.defaultWeight.HasValue||r.lowercaseEnglishCode.HasValue||r.font!=null||r.shortcuts!=null;
+        var editGlobal=r.startup!=null||r.limits!=null||r.uiTheme!=null||r.defaultWeight.HasValue||r.lowercaseEnglishCode.HasValue||
+            r.wrapWords.HasValue||r.wrapPhrases.HasValue||r.font!=null||r.shortcuts!=null;
         var text=editGlobal?json.Serialize(next):currentAppearance;
         if(editGlobal && text.Length>500000)throw new InvalidDataException("本地偏好过大。");
         string? layout=null;

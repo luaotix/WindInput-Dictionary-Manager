@@ -93,7 +93,15 @@
         </div>
       </div>
       <div id="results" class="autoScroll" aria-label="查询结果"></div>
-      <footer><span id="range"></span><button id="previous" data-icon="left" aria-label="上一页" disabled></button><label><input type="text" id="page" inputmode="numeric" aria-label="页码" value="1" disabled> / <span id="pages">1</span></label><button id="next" data-icon="right" aria-label="下一页" disabled></button></footer>
+      <footer>
+        <span id="range"></span>
+        <label class="wrapOption"><input type="checkbox" id="wrapText" aria-controls="results" disabled>自动换行</label>
+        <div class="pagination">
+          <button id="previous" data-icon="left" aria-label="上一页" disabled></button>
+          <label><input type="text" id="page" inputmode="numeric" aria-label="页码" value="1" disabled> / <span id="pages">1</span></label>
+          <button id="next" data-icon="right" aria-label="下一页" disabled></button>
+        </div>
+      </footer>
     </section>
     <section id="detail" class="wt-pane autoScroll" hidden>
       <div id="wordHeading"><h2 id="word" class="autoScroll"></h2><button data-icon="close" id="dismiss" aria-label="关闭详情"></button></div>
@@ -122,11 +130,18 @@
     <div class="tplBar">
       <button id="templateBack" data-icon="left" aria-label="返回短语"></button>
       <h1>短语模板</h1>
-      <label class="search"><span data-icon="search"></span><input id="templateQuery" type="search" placeholder="搜索用途，例如 日期、打开网址" aria-label="搜索模板" autocomplete="off" spellcheck="false"></label>
+      <label class="search"><span data-icon="search"></span><input id="templateQuery" type="search" placeholder="搜用途、函数或变量，如 明天、type" aria-label="搜索模板与语法" autocomplete="off" spellcheck="false"></label>
       <button id="templateNew" class="wt-btn primary">＋ 新建模板</button>
     </div>
     <div class="tplLayout">
-      <nav id="templateList" class="autoScroll" aria-label="我的模板和预制模板"></nav>
+      <nav id="templateNav" aria-label="短语模板和语法">
+        <div class="segments">
+          <button id="templateBrowse" aria-pressed="true">模板与示例</button>
+          <button id="templateReference" aria-pressed="false">语法参考</button>
+        </div>
+        <div id="templateList" class="autoScroll"></div>
+        <select id="templateCompact" class="wt-input" aria-label="选择模板、示例或语法"></select>
+      </nav>
       <section id="templateDetail" class="wt-pane autoScroll"></section>
       <section id="templateStudio" class="wt-pane autoScroll" hidden></section>
     </div>

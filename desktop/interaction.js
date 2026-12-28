@@ -107,7 +107,8 @@ function recordView(typing=false){
   const now=Date.now();
   if(typing&&trail[cursor]?.typing&&now-trail[cursor].when<1200)cursor--;
   trail.splice(cursor+1);
-  trail.push({state,key,typing,when:now,scroll:view==='browse'?$('results').scrollTop:0});
+  trail.push({state,key,typing,when:now,scroll:view==='browse'?$('results').scrollTop:0,
+    point:view==='browse'?resultAnchor():null});
   if(trail.length>80)trail.shift();
   cursor=trail.length-1;
 }
@@ -117,18 +118,22 @@ $('results').addEventListener('scroll',()=>{
     trail[cursor].scroll=$('results').scrollTop;
     if(!positionFrame)positionFrame=requestAnimationFrame(()=>{
       positionFrame=0;
-      if(!restoring)savePosition();
+      if(!restoring&&!$('results').inert&&trail[cursor]?.state.view==='browse'){
+        trail[cursor].point=resultAnchor();
+        savePosition();
+      }
     });
   }
 },{passive:true});
 function finishNavigation(){
   if(restoring){
-    const {state,scroll}=restoring;
+    const {state,scroll,point}=restoring;
     if(state.view!=='browse'||restoring.waiting)return;
     // 忽略提示会改变行次，返回时按记录定位，避免打开相同位置上的另一条记录。
     const index=state.detail?currentRows.findIndex(row=>keyOf(row)===state.detail):-1;
     if(index>=0)details(currentRows[index],$('results').children[index].querySelector('button'));
-    $('results').scrollTop=scroll;
+    if(point&&$('results').children[point.index])alignResult(point);
+    else $('results').scrollTop=scroll;
     restoring=null;
     savePosition();
   }else if(!$('browse').hidden)recordView(typingSearch);

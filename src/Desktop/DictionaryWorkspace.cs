@@ -374,6 +374,8 @@ public sealed partial class DictionaryWorkspace : IDisposable
         public Dictionary<string,string>? shortcuts {get;set;}
         public int? defaultWeight {get;set;}
         public bool? lowercaseEnglishCode {get;set;}
+        public bool? wrapWords {get;set;}
+        public bool? wrapPhrases {get;set;}
         public StartupOptions? startup {get;set;}
         public ViewMemory? memory {get;set;}
         public Marker? marker {get;set;}

@@ -183,6 +183,76 @@ partial class MainWindow
         if(app.TestStorage.History().Length!=0)throw new Exception("短语库排序不应修改词库");
     }
 
+    private async Task TestWrapText()
+    {
+        var folder=Directory.CreateDirectory(Path.Combine(profile,"wrap-test")).FullName;
+        for(int pass=0;pass<2;pass++){
+            using var shell=new Form{ShowInTaskbar=false,Opacity=0,ClientSize=new Size(1980,1220)};
+            using var app=new DictionaryWorkspace(home,folder);
+            shell.Controls.Add(app.View);
+            shell.Show();
+            await app.InitializeAsync("nord");
+            Task<string> Run(string js)=>app.View.ExecuteScriptAsync(js);
+            async Task Expect(string condition){
+                for(int i=0;i<100;i++){
+                    await Task.Delay(50);
+                    if(app.Ready&&await Run("!!("+condition+")")=="true")return;
+                }
+                throw new Exception("自动换行 "+pass+" "+condition+" "+await Run("[scope,innerWidth,$('warning').textContent,$('wrapText').checked,resultAnchor(),currentRows.length,$('results').scrollTop,$('word').textContent]"));
+            }
+            async Task Shot(string name){
+                if(!UiTestRun.Capture)return;
+                await Task.Delay(220);
+                using var file=File.Create(Path.Combine(home,"wrap-"+name+".png"));
+                await app.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+            }
+            await Expect("revision&&!loading&&!$('results').inert&&currentRows.length");
+            await Run("""
+              const paneW=$('results'),wrapW=$('wrapText'),rowW=i=>paneW.children[i],cellW=i=>rowW(i).querySelector('[data-col=word]'),
+                topW=i=>rowW(i).getBoundingClientRect().top-paneW.getBoundingClientRect().top,
+                fitsW=el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1;
+              """);
+            if(pass==0){
+                File.WriteAllText(app.RootsFile,app.TestUser+Environment.NewLine+app.TestUser);
+                var dict=Path.Combine(app.TestUser,"data/pinyin/user.dict.yaml");
+                File.AppendAllText(dict,new string('A',96)+"\tce shi\t1000\n");
+                await Run("$('refresh').click()");
+                await Expect("revision>1&&!paneW.inert&&!wrapW.checked");
+                await Run("choose(String(books.find(b=>b.origin==='main').id))");
+                await Expect("!paneW.inert&&currentRows.some(r=>r.word.length===96)");
+                await Run("const longW=currentRows.findIndex(r=>r.word.length===96),normalW=rowW(0).offsetHeight;wrapW.click()");
+                await Expect("fitsW(cellW(longW))&&rowW(longW).offsetHeight>normalW&&rowW(0).offsetHeight===normalW");
+                await Run("wrapW.click();choose('phraseUsers')");
+                await Expect("!paneW.inert&&!wrapW.checked&&currentRows[2]?.code==='mail'&&currentRows[4]?.code==='test2'");
+                await Run("const shortW=rowW(0).offsetHeight;wrapW.click()");
+                await Expect("wrapW.checked&&rowW(0).offsetHeight===shortW&&cellW(2).offsetHeight>cellW(0).offsetHeight&&fitsW(cellW(3))&&cellW(4).offsetHeight>=cellW(0).offsetHeight*12-1");
+                await Shot("phrases");
+                await Run("rowW(15).querySelector('input').click();paneW.scrollTop+=topW(15)-70;rowW(15).querySelector('button').click()");
+                await Expect("!$('detail').hidden&&selection.size===1&&Math.abs(topW(15)-70)<2");
+                await Run("wrapW.click()");
+                await Expect("!wrapW.checked&&Math.abs(topW(15)-70)<2&&rowW(4).offsetHeight===shortW");
+                await Run("wrapW.click();sizeColumns({...columnWidths(),word:1.6});applyUiTheme('nord-dark')");
+                await Expect("Math.abs(topW(15)-70)<2&&selection.size===1&&fitsW(cellW(4))");
+                await Shot("detail");
+                await Run("$('dismiss').click();$('unselect').click();sizeColumns();paneW.scrollTop+=topW(18)+7;savePosition();choose('all')");
+                await Expect("!paneW.inert&&!wrapW.checked");
+                await Run("choose('phraseUsers')");
+                await Expect("!paneW.inert&&wrapW.checked&&Math.abs(topW(18)+7)<2");
+                await Run("rowW(20).querySelector('button').click();paneW.scrollTop+=topW(20)-60");
+                await Expect("Math.abs(topW(20)-60)<2&&wrapW.checked");
+            }else{
+                await Expect("scope==='phraseUsers'&&wrapW.checked&&!$('detail').hidden&&rowW(20).querySelector('.selected')&&Math.abs(topW(20)-60)<2");
+                await Run("$('dismiss').click();paneW.scrollTop=0;applyUiTheme('green');document.documentElement.style.fontSize='20px'");
+                shell.ClientSize=new Size(1250,960);
+                await Expect("fitsW(document.querySelector('footer'))&&fitsW(cellW(4))&&wrapW.offsetWidth>0");
+                await Shot("narrow");
+                await Run("choose('all')");
+                await Expect("!paneW.inert&&!wrapW.checked");
+            }
+            if(!await app.CanCloseAsync()||app.TestStorage.History().Length!=0)throw new Exception("换行不应写入词库");
+        }
+    }
+
     // 只使用工作区公开入口。普通 Form 没有 WDM 窗口、布局文件和标题栏实现。
     private async Task TestResume()
     {
@@ -452,6 +522,28 @@ partial class MainWindow
         try
         {
             await Wait("document.querySelectorAll('#results button').length===100");
+            // 实际按下、松开标签左边缘，确认重复点击不会使输入框失焦或改变外框。
+            await web.ExecuteScriptAsync("""
+              $('query').blur();
+              const queryFrame=()=>{
+                const s=getComputedStyle($('query').parentElement);
+                return [s.borderColor,s.backgroundColor,s.boxShadow,s.outlineStyle].join();
+              },idleFrame=queryFrame();
+              let queryBlurs=0;
+              $('query').addEventListener('blur',()=>queryBlurs++,{once:true});
+              """);
+            var edge=json.Deserialize<double[]>(await web.ExecuteScriptAsync("(()=>{const r=$('query').parentElement.getBoundingClientRect();return [r.left+1,r.top+r.height/2]})()"));
+            for(int click=0;click<2;click++){
+                foreach(var type in new[]{"mousePressed","mouseReleased"}){
+                    await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                        json.Serialize(new {type,x=edge[0],y=edge[1],button="left",buttons=type=="mousePressed"?1:0,clickCount=1}));
+                    await Wait("document.activeElement===$('query')&&queryFrame()===idleFrame&&queryBlurs===0");
+                }
+            }
+            await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))");
+            await Wait("document.activeElement===$('query')&&getComputedStyle($('query').parentElement).outlineStyle==='solid'");
+            await TestWrapText();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_WRAP")=="1"){File.WriteAllText(result,"PASS");return;}
             await TestPhraseTemplates();
             if(Environment.GetEnvironmentVariable("WDM_TEST_TEMPLATES")=="1"){File.WriteAllText(result,"PASS");return;}
             await TestCodeInspection();
@@ -1383,8 +1475,8 @@ partial class MainWindow
             await web.ExecuteScriptAsync("tabFor('english').click()");
             await Wait("!changingDomain && domain.id==='english' && $('query').value==='' && !exact && !$('results').inert && currentRows.filter(r=>!r.phrase).length===2 && currentRows.some(r=>r.phrase)");
             await Capture("english");
-            await web.ExecuteScriptAsync("$('query').value='OpenBook';search()");
-            await Wait("!$('quick').hidden && $('quickCode').value==='openbook' && $('quickBook').options.length===1");
+            await web.ExecuteScriptAsync("$('query').value='Open Book';search()");
+            await Wait("!$('quick').hidden && $('quickCode').value==='openbook' && !$('quickCodeCheck') && $('quickBook').options.length===1");
             await Capture("english-code");
             await web.ExecuteScriptAsync("$('settings').click();$('generalTab').click();$('lowercaseEnglishCode').click()");
             await Wait("dirtySettings() && $('englishCodeExample').textContent.endsWith('OpenBook') && $('quickCode').value==='openbook'");
@@ -1394,7 +1486,7 @@ partial class MainWindow
             await Wait("!savingOptions && !dirtySettings() && $('quickCode').value==='OpenBook'");
             if(!File.ReadAllText(workspace.InterfaceFile).Contains("\"lowercaseEnglishCode\":false"))throw new Exception("关闭英文编码全小写未保存");
             await web.ExecuteScriptAsync("$('back').click();$('add').click()");
-            await Wait("$('editWord').value==='OpenBook' && $('editCode').value==='OpenBook'");
+            await Wait("$('editWord').value==='Open Book' && $('editCode').value==='OpenBook'");
             await web.ExecuteScriptAsync("$('cancel').click()");
             await Wait("!editing && !$('settings').disabled");
             await web.ExecuteScriptAsync("$('quickCode').value='MyCode';$('quickCode').dispatchEvent(new Event('input'));$('settings').click()");
@@ -1403,12 +1495,16 @@ partial class MainWindow
             await Wait("!savingOptions && !dirtySettings() && settingsData.lowercaseEnglishCode && $('quickCode').value==='MyCode'");
             await web.ExecuteScriptAsync("$('back').click();$('add').click()");
             await Wait("$('editCode').value==='openbook'");
-            await web.ExecuteScriptAsync("$('editCode').value='Custom';$('editCode').dispatchEvent(new Event('input'));$('fields').querySelector('.variants+button').click()");
-            await Wait("$('editCode').value==='openbook' && $('editWord').value==='OpenBook'");
+            await web.ExecuteScriptAsync("$('editWord').value='vibe coding';$('editWord').dispatchEvent(new Event('input',{bubbles:true}))");
+            await Wait("$('editCode').value==='vibecoding' && !$('editCodeCheck') && !$('apply').disabled");
+            await web.ExecuteScriptAsync("$('editCode').value='vibe coding';$('editCode').dispatchEvent(new Event('input',{bubbles:true}))");
+            await Wait("$('editCodeCheck')?.textContent.includes('半角空格') && $('editCode').value==='vibe coding'");
+            await web.ExecuteScriptAsync("$('fields').querySelector('.variants+button').click()");
+            await Wait("$('editCode').value==='vibecoding' && $('editWord').value==='vibe coding' && !$('editCodeCheck')");
             await web.ExecuteScriptAsync("$('cancel').click();search()");
             await Wait("!$('quick').hidden && $('quickCode').value==='openbook'");
             await web.ExecuteScriptAsync("$('quickSave').click()");
-            await Wait("!quickSaving && currentRows[0]?.word==='OpenBook' && currentRows[0].code==='openbook'");
+            await Wait("!quickSaving && currentRows[0]?.word==='Open Book' && currentRows[0].code==='openbook'");
             await web.ExecuteScriptAsync("$('settings').click();toggleFor('english').click()");
             await Wait("!changingDomain && !$('preferences').hidden && domain.id==='pinyin' && !tabFor('english') && !lit().locked && category(lit())==='imported'");
             await web.ExecuteScriptAsync("toggleFor('wubi86').click()");

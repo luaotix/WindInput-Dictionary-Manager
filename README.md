@@ -13,6 +13,10 @@
 
 ![拼音词库中选中「星河」，右侧列出主词库、旧稿、文学补充和基础词库的收录情况](docs/images/browse.png)
 
+勾选列表底部的「自动换行」即可查看完整的长词条和多行短语。词库和短语列表分别记住选择。
+
+在英文词库中添加 `vibe coding`，WDM 会保留词组中的空格，自动生成编码 `vibecoding`。
+
 <p align="center"><sub>
   <a href="docs/usage.md#一词多码与补充编码">一词多码</a> · <a href="docs/usage.md#编码提示">编码检查</a> · <a href="docs/usage.md#词频与候选调整">候选调整</a> · <a href="docs/usage.md#编辑与恢复">保存记录</a> · <a href="docs/usage.md#窗口快捷键">快捷键</a>
 </sub></p>

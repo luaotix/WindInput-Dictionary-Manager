@@ -2,10 +2,12 @@
 const keyCommands={
   search:['搜索词条或短语','Ctrl+F','#query',()=>{
     if(guardSettings(keyCommands.search[3]))return;
+    searchBox.classList.add('keyboardSearch');
     switchPage('browse');$('query').focus();$('query').select();recordView();
   }],
   searchAll:['搜索全部','Ctrl+Shift+F','#everywhere',()=>{
     if(guardSettings(keyCommands.searchAll[3]))return;
+    searchBox.classList.add('keyboardSearch');
     $('everywhere').click();
     $('query').select();
   }],
@@ -40,6 +42,18 @@ const keyDefaults=Object.fromEntries(Object.entries(keyCommands).map(([id,c])=>[
 const reservedArrows=new Set(['Ctrl+Left','Ctrl+Right','Ctrl+Shift+Left','Ctrl+Shift+Right']);
 const keyArrows={Left:'←',Right:'→'};
 let bindings={};
+// 文本框用鼠标聚焦时也会匹配 :focus-visible，只在键盘定位时显示外圈。
+const searchBox=$('query').closest('.search');
+document.addEventListener('pointerdown',()=>searchBox.classList.remove('keyboardSearch'),true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Tab')searchBox.classList.add('keyboardSearch');
+},true);
+// 点击标签边缘时直接聚焦，避免按下时失焦、松开时又聚焦。
+searchBox.addEventListener('mousedown',e=>{
+  if(e.button!==0||e.target.closest('input,button'))return;
+  e.preventDefault();
+  $('query').focus();
+});
 function browseAction(id){
   if(!$('browse').hidden)$(id)?.click();
 }
@@ -76,7 +90,7 @@ function updateKeyHint(id){
     setKeyHint(el,id,el.dataset.keyLabel||title);
   }
   if(id==='search'){
-    $('query').closest('.search').title=$('query').title;
+    searchBox.title=$('query').title;
     $('hint').textContent=keyText(bindings.search);
     $('hint').hidden=!bindings.search||!!$('query').value;
   }

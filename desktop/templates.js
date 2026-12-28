@@ -111,69 +111,49 @@ const Templates=(()=>{
   }
   function insertMenu(input){
     const start=input.selectionStart,end=input.selectionEnd;
-    const d=dialog('插入功能'),q=node('input',null,'wt-input'),list=node('div',null,'tplInserts');
-    q.placeholder='搜索日期、剪贴板或函数';q.setAttribute('aria-label','查找功能');
-    d.append(q,node('p','点击一项插入到光标处。清风会在输入时取值，例如「明天」每天都会变。'),list);
+    const context=PhraseSource.scan(input.value.slice(0,start));
+    const d=dialog('语法参考'),q=node('input',null,'wt-input'),list=node('div',null,'tplInserts autoScroll');
+    q.placeholder='搜索明天、剪贴板、函数或变量';q.setAttribute('aria-label','查找语法');
+    const info=node('p','选中一项查看示例，点「插入」放到光标处。');
+    const detail=node('div',null,'tplInsertDetail'),sample=node('code'),put=button('插入',()=>{},'wt-btn primary');
+    detail.append(info,sample,put);
+    d.append(q,list,detail);
+    const items=[...M.inserts.map(i=>({...i,group:'常用 · '+i.category,example:i.value,description:'在清风中输入编码时取值。'})),
+      ...PhraseSyntax.entries.filter(t=>t.kind!=='slot')];
+    function inspect(item,b){
+      list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      b.setAttribute('aria-pressed','true');
+      let value=item.example;
+      if(context.call&&!context.quoted){
+        if(item.call)value=item.call;
+        else if(/^\{[a-z].*\)\}$/.test(value))value=value.slice(1,-1);
+        else if(item.key==='prefix'||item.key==='on_error')value=item.signature;
+      }
+      sample.textContent=value;
+      info.textContent=(item.signature?item.signature+'　':'')+item.description;
+      put.onclick=()=>{d.close();insert(input,value,start,end)};
+    }
     function show(){
       list.replaceChildren();
       let last;
-      for(const {name,value,category} of M.inserts){
-        if(!(name+value+category).toLowerCase().includes(q.value.trim().toLowerCase()))continue;
-        if(last!==category)list.append(node('h3',category));
-        last=category;
-        const b=button(name,()=>{d.close();insert(input,value,start,end)},'');
-        b.append(node('code',value));list.append(b);
+      const text=q.value.trim().toLowerCase();
+      const matches=items.filter(t=>PhraseSyntax.search(t,text));
+      const exact=t=>t.key&&t.key===q.value.trim()?2:t.key&&t.key.toLowerCase()===text?1:0;
+      if(text)matches.sort((a,b)=>exact(b)-exact(a));
+      for(const t of matches){
+        if(last!==t.group)list.append(node('h3',t.group));
+        last=t.group;
+        const b=button(t.name,()=>inspect(t,b),'tplEntry');
+        b.append(node('code',t.key||t.value));list.append(b);
+        if(t===matches[0])inspect(t,b);
       }
-      if(!last)list.append(node('p','没有匹配的功能'));
+      detail.hidden=!last;
+      if(!last)list.append(node('p','没有匹配的语法'));
       list.scrollTop=0;
     }
     q.oninput=show;
-    q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();list.querySelector('button')?.click()}};
+    q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!detail.hidden)put.click()}};
     show();q.focus();
-  }
-  function inputFor(f,index,initial){
-    const item=node('div',null,'tplItem'),label=node('label',f.name),row=node('div',null,'tplInput');
-    const el=node(f.type==='choice'?'select':['multi','list'].includes(f.type)?'textarea':'input',null,'wt-input');
-    label.htmlFor=el.id='templateValue'+index;
-    label.prepend(node('span',M.tag(f.slot),'tplChip'));
-    if(f.type==='choice')for(const o of f.options)el.add(new Option(o,o));
-    else{el.spellcheck=false;el.autocomplete='off';el.maxLength=10000}
-    if(f.type==='number')el.inputMode='numeric';
-    if(f.type==='list')el.placeholder='每行一项，按行排列候选';
-    el.value=initial??f.initial;
-    row.append(el);
-    if(['file','folder'].includes(f.type)){
-      const browse=button('浏览',async()=>{
-        try{
-          const path=await send('templatePath',{scope:f.type});
-          if(path&&el.isConnected){el.value=path;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus()}
-        }catch(e){$('failure').textContent=e.message}
-      },'wt-btn control');
-      row.append(browse);
-    }
-    item.append(label,row);
-    if(f.type==='list'){
-      const tools=node('div',null,'tplListTools');
-      function arrange(action){
-        const lines=el.value.split('\n'),i=el.value.slice(0,el.selectionStart).split('\n').length-1;
-        let to=i;
-        if(action==='add'){to=i+1;lines.splice(to,0,'')}
-        else if(action==='remove'){lines.splice(i,1);to=Math.max(0,Math.min(i,lines.length-1))}
-        else{
-          to=i+action;
-          if(to<0||to>=lines.length)return;
-          [lines[i],lines[to]]=[lines[to],lines[i]];
-        }
-        el.value=lines.join('\n');
-        const offset=lines.slice(0,to).reduce((sum,s)=>sum+s.length+1,0);
-        el.focus();el.setSelectionRange(offset,offset+(lines[to]?.length||0));
-        el.dispatchEvent(new Event('input',{bubbles:true}));
-      }
-      for(const [label,action] of [['加一行','add'],['上移',-1],['下移',1],['移除','remove']])
-        tools.append(button(label,()=>arrange(action)));
-      item.append(tools);
-    }
-    return {item,el};
   }
   function editor({word,code,target,weight,position,enabled,first},opts){
     const b=books[target?target.value:first.book],adding=!!target;
@@ -182,177 +162,86 @@ const Templates=(()=>{
       caption.textContent='分库';
       caption.before(dest);dest.append(caption,target);
     }
-    let id=opts?.template??defaultId(b),recovered;
-    if(first){
-      id='';
-      for(const t of [find(defaultId(b)),...all()].filter(Boolean)){
-        recovered=M.match(t,word.value);
-        if(recovered&&t.id==='web'&&!/^https?:\/\//i.test(recovered.get('网址'))&&t.id!==defaultId(b)){recovered=null;continue}
-        if(recovered){id=t.id;break}
-      }
-    }
+    let id=first?'':opts?.template??defaultId(b),current;
     if(opts?.again){code.value='';weight.value=opts.weight;position.value=opts.position;enabled.value=opts.enabled}
-    const label=word.previousElementSibling,form=node('div',null,'tplValues'),raw=node('div',null,'tplRaw');
+    const label=word.previousElementSibling,raw=node('div',null,'tplRaw');
     const menu=select('templateSelect',id,'普通短语');
     menu.setAttribute('aria-label','选择短语模板');
     const row=node('div',null,'tplSelectRow'),title=node('label','模板');
     title.htmlFor=menu.id;row.append(title,menu);
     code.previousElementSibling.before(row);
     code.placeholder='用英文字母，例如 shd';
-    const insertButton=button('插入功能',()=>insertMenu(word));
-    const plainHead=node('div',null,'tplLine');
-    word.before(raw);plainHead.append(label,insertButton);raw.append(plainHead,word);
-    const hint=node('div',null,'tplHint'),status=node('div',null,'tplCustom');
-    const restore=button('还原模板',()=>{
-      if(independent){
-        alternate=word.value;refresh();
-      }else{
-        word.value=alternate;alternate=null;syncSource();
-      }
-      word.focus();if(addition)scheduleAdditionCheck();
+    const head=node('div',null,'tplLine'),hint=node('div',null,'tplHint');
+    const browse=button('浏览',async()=>{
+      const el=source.range('2');
+      if(!el)return;
+      try{
+        const path=await send('templatePath',{scope:current.id==='folder'?'folder':'file'});
+        if(path&&word.isConnected){source.select(el);insert(word,M.escape(path))}
+      }catch(e){$('failure').textContent=e.message}
     });
-    status.append(node('span'),restore);
-    raw.before(hint,form);raw.append(status);
+    head.append(label,browse,button('语法参考',()=>insertMenu(word)));
+    word.before(raw);raw.append(head,word,hint);
+    word.rows=4;
     $('saveNext').hidden=!adding;
     const drafts=new Map([['',{text:word.value}]]);
-    if(recovered)drafts.set(id,{values:recovered,text:word.value});
-    let current,inputs=[],independent=false,alternate=null,repeat=null;
-    const values=()=>new Map(inputs.map(([f,el])=>[f.name,el.value]));
+    if(opts?.text!==undefined)drafts.set(id,{text:opts.text});
+    const source=PhraseSource.attach(word,x=>{
+      const detail=x?PhraseSource.explain(x,current):'';
+      hint.textContent=detail?(x.slot?'Tab 切换　'+detail:detail):guidance();
+      browse.hidden=!['file','folder','run'].includes(id)||!source.range('2');
+    });
+    function guidance(){
+      if(!current)return '';
+      return M.slots(word.value).length?'直接替换编号，Tab 下一处，Shift+Tab 上一处。':'';
+    }
     function read(previewOnly){
-      if(!current)return word.value;
-      // 原文始终可编辑。切换焦点不做校验，保存时才拦截未替换的编号。
-      function reject(message,el){
-        if(!previewOnly){$('failure').textContent=message;el.focus()}
-        return previewOnly?'':null;
-      }
-      if(independent){
-        const pending=current.fields.find(f=>word.value.includes(M.tag(f.slot)));
-        if(pending)return reject('原文中还有 '+M.tag(pending.slot)+'，请替换后保存。',word);
-        return word.value;
-      }
-      for(const [f,el] of inputs){
-        if(!el.value.length||(f.type==='list'&&!el.value.trim()))
-          return reject('请补全 '+M.tag(f.slot)+'「'+f.name+'」。',el);
-        if(f.type==='number'&&(!/^-?\d+$/.test(el.value)||current.id==='keys'&&(+el.value<0||+el.value>5000)||current.id==='last'&&+el.value<1))
-          return reject(current.id==='keys'?'等待时间应为 0 到 5000 毫秒。':current.id==='last'?'序号应为正整数。':'请填写整数。',el);
-      }
-      return word.value;
+      const pending=current&&M.slots(word.value)[0];
+      if(!pending)return word.value;
+      if(previewOnly)return '';
+      source.select(source.range(pending));
+      $('failure').textContent='原文中还有 '+M.tag(pending)+'，替换后即可保存。';
+      return null;
     }
-    function link(detached){
-      independent=detached;
-      form.inert=detached;
-      status.hidden=!detached&&alternate===null;
-      status.firstChild.textContent=detached?'格式已改变，按原文保存。':'已恢复模板。';
-      restore.textContent=detached?'还原模板':'撤销还原';
+    function initialText(t){
+      return t?t.group?t.body:M.render(t,new Map(),true):'';
     }
-    function refresh(){
-      if(!current)return;
-      repeat=null;
-      link(false);
-      word.value=M.render(current,values(),true);
-    }
-    function syncSource(){
-      if(!current)return;
-      const matched=M.match(current,word.value,true);
-      link(!matched);
-      if(matched)for(const [f,el] of inputs)el.value=matched.get(f.name);
-    }
-    // 点选重复编号后，只联动这段选区。改动编号外的文字立即停止联动。
-    function sourceChanged(e){
-      if(e.isComposing)return;
-      alternate=null;
-      if(repeat){
-        const {sections,index,start,end}=repeat;
-        const text=word.value;
-        if(!text.startsWith(start)||!text.endsWith(end)||text.length<start.length+end.length)repeat=null;
-        else{
-          const value=text.slice(start.length,text.length-end.length);
-          if(value&&value.length*(sections.length-1)<=10000){
-            const raw=sections.join(value);
-            if(raw!==text&&raw.length<=10000&&M.match(current,raw,true)){
-              const caret=word.selectionStart-start.length;
-              repeat.start=sections.slice(0,index+1).join(value);
-              repeat.end=sections.slice(index+1).join(value);
-              word.value=raw;
-              word.setSelectionRange(repeat.start.length+caret,repeat.start.length+caret);
-            }
-          }
-        }
-      }
-      syncSource();
-    }
-    word.oninput=sourceChanged;
-    word.addEventListener('compositionend',sourceChanged);
-    word.onblur=()=>repeat=null;
-    function markers(){
-      return [...word.value.matchAll(/__(\d+)__/g)].filter(m=>current?.fields.some(f=>f.slot===m[1]));
-    }
-    function selectMarker(m){
-      repeat=null;
-      if(!m)return;
-      const start=word.value.slice(0,m.index),end=word.value.slice(m.index+m[0].length);
-      const sections=word.value.split(m[0]);
-      if(!independent&&sections.length>2&&current.body.split(m[0]).length===sections.length)
-        repeat={sections,index:start.split(m[0]).length-1,start,end};
-      word.setSelectionRange(m.index,m.index+m[0].length);
-    }
-    word.onclick=()=>{
-      if(current&&word.selectionStart===word.selectionEnd)
-        selectMarker(markers().find(m=>word.selectionStart>=m.index&&word.selectionStart<m.index+m[0].length));
-    };
     function switchTo(next,initial=false){
-      if(!initial)drafts.set(id,{text:word.value,values:values(),independent,alternate});
+      if(!initial)drafts.set(id,{text:word.value,ranges:source.snapshot()});
       id=next;current=find(id);menu.value=current?id:'';
       const draft=drafts.get(id);
-      inputs=[];repeat=null;form.replaceChildren();hint.textContent='';
       label.textContent=current?'短语原文':'短语内容';
-      word.title=current?'点击编号可直接替换，按 Tab 跳到下一个编号。':'';
-      word.rows=current?2:4;raw.classList.toggle('tplCode',!!current);
-      form.hidden=!current?.fields.length;
-      alternate=draft?.alternate??null;
-      link(!!draft?.independent);
-      if(current){
-        for(const [i,f] of current.fields.entries()){
-          const {item,el}=inputFor(f,i,draft?.values?.get(f.name));
-          if(!el.value&&current.sample?.[i]&&!el.placeholder)el.placeholder='例如 '+current.sample[i];
-          inputs.push([f,el]);form.append(item);
-        }
-        menu.title=current.description;
-        hint.textContent=inputs.length?'':current.description;
-        if(draft)word.value=draft.text;
-        else refresh();
-      }else{menu.title='';word.value=draft?.text??''}
+      raw.classList.toggle('tplCode',!!current);
+      menu.title=current?.description||'';
+      word.value=draft?.text??initialText(current);
+      source.reset(!!current,draft?.ranges);
+      hint.textContent=guidance();
+      browse.hidden=!['file','folder','run'].includes(id)||!source.range('2');
       if(!initial&&addition)scheduleAdditionCheck();
     }
     switchTo(id,true);
-    form.oninput=form.onchange=()=>{alternate=null;refresh()};
     let followLibrary=!opts;
     menu.onchange=()=>{followLibrary=false;switchTo(menu.value)};
     if(target)target.addEventListener('change',()=>{
-      if(followLibrary&&!independent&&(!current?!word.value:inputs.every(([f,el])=>el.value===f.initial)))
-        switchTo(defaultId(books[target.value]));
+      if(followLibrary&&word.value===initialText(current))switchTo(defaultId(books[target.value]));
     });
-    // 编码行仍支持 Enter 追加编码；Tab 直接到正文或下一个填写项。
-    function jump(e,back){
-      if(e.key!=='Tab'||e.altKey||e.ctrlKey||e.isComposing)return;
-      if(e.target===word&&current){
-        const next=back?markers().reverse().find(m=>m.index<word.selectionStart):markers().find(m=>m.index>=word.selectionEnd);
-        if(next){e.preventDefault();selectMarker(next);return}
+    function tab(e){
+      if(e.isComposing||e.keyCode===229||e.altKey||e.metaKey)return;
+      if(e.key==='Tab'&&!e.ctrlKey){
+        const inputs=addition?.inputs()??[code],index=inputs.indexOf(e.target);
+        if(e.target===word){
+          if(source.jump(e.shiftKey))e.preventDefault();
+          else if(e.shiftKey){e.preventDefault();inputs.at(-1).focus()}
+        }else if(index>=0){
+          const next=inputs[index+(e.shiftKey?-1:1)];
+          if(next){e.preventDefault();next.focus()}
+          else if(!e.shiftKey){e.preventDefault();word.focus();source.jump(false,true)}
+        }
       }
-      const fields=independent?[word]:[...inputs.map(([,el])=>el),word];
-      const all=[...(addition?.inputs()??[code]),...fields],to=all[all.indexOf(e.target)+(back?-1:1)];
-      if(to){
-        e.preventDefault();to.focus();
-        if(to===word&&current)selectMarker(markers()[0]);
-      }
-    }
-    const tab=e=>{
-      if(e.key==='Tab'&&[...(addition?.inputs()??[code]),word,...inputs.map(([,el])=>el)].includes(e.target))jump(e,e.shiftKey);
-      if(adding&&e.key==='Enter'&&e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!e.repeat&&
-          !Object.values(bindings).includes('Ctrl+Enter')){
+      if(adding&&e.key==='Enter'&&e.ctrlKey&&!e.shiftKey&&!e.repeat&&!Object.values(bindings).includes('Ctrl+Enter')){
         e.preventDefault();$('saveNext').click();
       }
-    };
+    }
     if(adding)$('saveNext').title=Object.values(bindings).includes('Ctrl+Enter')?'保存并继续':'保存并继续（Ctrl+Enter）';
     $('fields').addEventListener('keydown',tab);
     unbind=()=>$('fields').removeEventListener('keydown',tab);

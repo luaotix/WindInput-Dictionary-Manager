@@ -84,7 +84,7 @@ function previewSettings(d){
   $('density').value=d.density;
   paintStartup(d.startup);
   $('lowercaseEnglishCode').checked=d.lowercaseEnglishCode;
-  $('englishCodeExample').textContent='自动出码示例　OpenBook → '+(d.lowercaseEnglishCode?'openbook':'OpenBook');
+  $('englishCodeExample').textContent='自动出码示例　Open Book → '+(d.lowercaseEnglishCode?'openbook':'OpenBook');
   $('resetWidths').disabled=d.resetWidths||!(prefs.widths||prefs.tempWidths||prefs.freqWidths||prefs.shadowWidths);
   $('resetColumns').disabled=d.resetColumns||!(prefs.columnOrder||prefs.tempOrder||prefs.freqOrder||prefs.shadowOrder);
   renderListPreview(d);
@@ -290,7 +290,8 @@ function guardWindowClose(){
     $('editExit').showModal();
     return true;
   }
-  return guardSettings(()=>{saveWorkspace();post('closeEditor')},'close');
+  if(guardSettings(()=>{if(!TemplateStudio.guardClose()){saveWorkspace();post('closeEditor')}},'close'))return true;
+  return TemplateStudio.guardClose();
 }
 const settingsState=new MutationObserver(syncCaptionSettings);
 for(const el of [$('sidebar'),document.body,$('organizer'),$('dataDialog'),$('editExit'),$('templateDialog')])

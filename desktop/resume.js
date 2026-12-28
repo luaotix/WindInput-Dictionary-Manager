@@ -105,22 +105,47 @@ function setMatch(value){
   for(const button of $('mode').children)button.setAttribute('aria-pressed',(button.dataset.match==='exact')===exact);
 }
 let geometry=null;
+// 多行正文和短语状态都可能撑高单行。用可见记录相对视口的位置定位，避免累积行高误差。
+function resultAnchor(keepDetail=false,preferred=null){
+  const pane=$('results'),rows=pane.children;
+  if(!pane.clientHeight||!currentRows.length)return null;
+  const top=pane.getBoundingClientRect().top;
+  const selected=preferred||pane.querySelector('.columns.selected')?.parentElement;
+  if(selected){
+    const rect=selected.getBoundingClientRect();
+    if(keepDetail||rect.bottom>top&&rect.top<top+pane.clientHeight)
+      return {index:Array.prototype.indexOf.call(rows,selected),offset:rect.top-top,detail:true};
+  }
+  let low=0,high=rows.length;
+  while(low<high){
+    const mid=(low+high)>>1;
+    if(rows[mid].getBoundingClientRect().bottom<=top)low=mid+1;
+    else high=mid;
+  }
+  return rows[low]?{index:low,offset:rows[low].getBoundingClientRect().top-top,detail:false}:null;
+}
+function alignResult(point,restore=false){
+  const pane=$('results'),row=point&&pane.children[point.index];
+  if(!row||!pane.clientHeight)return;
+  const rect=row.getBoundingClientRect();
+  // 收起跨越视口的长行时，至少保留这一条。
+  const offset=!restore&&point.offset<=-rect.height?0:point.offset;
+  pane.scrollTop+=rect.top-pane.getBoundingClientRect().top-offset;
+}
 function rememberGeometry(){
-  const pane=$('results'),height=pane.querySelector('.rowWrap')?.getBoundingClientRect().height;
-  if(height)geometry={height,scroll:pane.scrollTop,left:pane.scrollLeft};
+  const pane=$('results'),point=resultAnchor(true);
+  if(point)geometry={...point,scroll:pane.scrollTop,left:pane.scrollLeft};
 }
 function savePosition(){
   if(!revision||loading||editing||pendingPosition||$('results').inert||$('browse').hidden||activePosition!==positionKey())return;
-  const pane=$('results'),row=pane.querySelector('button.selected')?.closest('.rowWrap');
   rememberGeometry();
-  const {height,scroll,left}=geometry||{height:1,scroll:0,left:0};
-  const index=row?[...pane.children].indexOf(row):Math.floor(scroll/height);
+  const {index,offset,detail,scroll,left}=geometry||{scroll:0,left:0};
   const entry=currentRows[index];
   const p={...sortState,page,scroll:Math.round(scroll),left:Math.round(left),
     query:$('query').value,exact,...(tempMode()?tempCriteria():{})};
-  if(entry&&renderedMarks[index]&&(row||page||scroll)){
-    p.marker={book:rowBook(entry).identity,line:entry.line,mark:renderedMarks[index],detail:!!row,
-      offset:Math.round(index*height-scroll)};
+  if(entry&&renderedMarks[index]&&(detail||page||scroll)){
+    p.marker={book:rowBook(entry).identity,line:entry.line,mark:renderedMarks[index],detail,
+      offset:Math.round(offset)};
   }
   positions.set(activePosition,p);
 }
@@ -198,7 +223,8 @@ function restoreResults(result,marks){
   if(!p)return;
   const pane=$('results'),index=result.located>=0?result.located-page*size:-1;
   const button=index>=0?pane.children[index]?.querySelector('button'):null;
-  pane.scrollTop=button?index*button.parentNode.getBoundingClientRect().height-p.marker.offset:p.scroll||0;
+  if(button&&p.marker)alignResult({index,offset:p.marker.offset},true);
+  else pane.scrollTop=p.scroll||0;
   pane.scrollLeft=p.left||0;
   if(button&&p.marker?.detail)details(currentRows[index],button);
 }

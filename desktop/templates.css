@@ -1,21 +1,18 @@
-/* 短语编辑沿用右侧栏。普通短语和填表共用目标库、编码与保存按钮。 */
-#fields .tplSelectRow,#fields .tplLine,.tplInput,.tplBar,.tplLine,.tplActions,.tplFieldRow{display:flex;align-items:center;gap:8px;min-width:0}
+/* 短语编辑沿用右侧栏。普通短语和模板共用目标库、编码与保存按钮。 */
+#fields .tplSelectRow,#fields .tplLine,.tplBar,.tplLine,.tplActions{display:flex;align-items:center;gap:8px;min-width:0}
 #fields .tplSelectRow{margin-top:10px}
 #fields .tplSelectRow:first-child{margin-top:2px}
 #fields:has(#templateSelect) .codeActions:not(:has(.codeSummary:not(:empty))){display:none}
 #fields:has(#templateSelect) .tplLine{margin-bottom:4px}
 #fields:has(#templateSelect) .codeRow{margin:0}
 #fields .tplSelectRow label{flex:none;margin:0;color:var(--text);font-size:var(--type-control)}
-#fields .tplSelectRow select,.tplInput .wt-input{min-width:0;flex:1}
+#fields .tplSelectRow select{min-width:0;flex:1}
 #fields .tplSelectRow select{font-size:var(--type-control)}
 #fields .tplLine{justify-content:space-between;margin-top:9px}
 #fields .tplLine label{margin:0}
 #fields .tplLine button,.tplLine button{min-height:28px;padding:2px 4px;font-size:var(--type-control)}
-#fields .tplItem textarea{resize:vertical;line-height:1.5}
-.tplListTools{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
-.tplListTools button{font-size:var(--type-meta);padding:3px 4px}
-#fields .tplItem:has(.tplListTools) textarea{min-height:7rem}
-.tplHint:not(:empty){color:var(--muted);font-size:var(--type-control);margin-top:8px}
+#fields .tplRaw label,#templateDetail .tplLine label{margin-right:auto;font-weight:var(--weight-emphasis)}
+#fields .tplHint:not(:empty){color:var(--muted);font-size:var(--type-meta);line-height:1.55;margin-top:6px;overflow-wrap:anywhere}
 #editor:has(#saveNext:not([hidden])) .buttons{flex-wrap:wrap;gap:4px}
 #editor:has(#saveNext:not([hidden])) .buttons button{padding-inline:8px;font-size:var(--type-control)}
 #editor:has(#saveNext:not([hidden])) #abandon{margin-right:auto}
@@ -29,64 +26,76 @@
 .tplBar .search input{width:100%;min-width:0}
 .tplLayout{flex:1;min-height:0;display:grid;grid-template-columns:clamp(14rem,27%,19rem) minmax(0,1fr);gap:14px}
 .tplLayout>*{min-width:0;overflow:auto;border-radius:var(--radius-panel)}
-#templateList{padding:5px 8px 12px;background:var(--panel);border:1px solid var(--line)}
+#templateNav{display:flex;flex-direction:column;padding:8px;background:var(--panel);border:1px solid var(--line)}
+#templateNav .segments{flex:none;height:2.4rem}
+#templateCompact{display:none}
+#templateNav .segments button{flex:auto;min-width:0;padding:2px;font-size:var(--type-meta);justify-content:center}
+#templateList{min-height:0;overflow:auto;flex:1;margin-top:6px}
+#templateList .tplEntry code{color:var(--accent);margin-right:.6em;font:var(--type-control)/1.5 Consolas,var(--face)}
 #templates h3,.tplInserts h3{color:var(--muted);margin:18px 0 6px;font-size:var(--type-control);font-weight:var(--weight-emphasis)}
-#templateList h3{margin:18px 10px 5px;font-size:var(--type-meta)}
+#templateList h3{
+  display:flex;align-items:center;gap:.55em;margin:16px 3px 5px;
+  text-align:center;word-break:keep-all;text-wrap:balance;
+  font-size:var(--type-meta);font-weight:var(--weight-heading)
+}
+#templateList h3::before,#templateList h3::after{content:"";flex:1;min-width:.8em;border-top:1px solid var(--control-line)}
 #templateList h3:first-child{margin-top:8px}
 .tplEntry{display:block;width:100%;text-align:left;padding:8px 12px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .tplEntry[aria-pressed=true]{background:var(--selected);color:var(--accent);font-weight:var(--weight-selected)}
 #templates p,#templateDialog p{line-height:1.7;color:var(--text);margin:.5rem 0;font-size:var(--type-control);overflow-wrap:anywhere;user-select:text}
 #templateList p{padding:3px 10px;color:var(--muted);font-size:var(--type-meta)}
-#templateList[inert] .tplEntry[aria-pressed=true]{background:transparent;color:var(--ink);font-weight:var(--weight-body)}
+#templateNav[inert] .tplEntry[aria-pressed=true]{background:transparent;color:var(--ink);font-weight:var(--weight-body)}
 #templateDetail,#templateStudio{padding:clamp(16px,2.6cqw,32px);overflow-wrap:anywhere}
 #templates h2,#templateDialog h2{font-size:1.24rem;margin:0;font-weight:var(--weight-heading)}
 .tplHeading{justify-content:space-between}
 .tplHeading h2{flex:auto;min-width:0}
 #templates .tplIntro{margin:10px 0 18px;font-size:1rem}
-.tplSource{padding:14px 16px;margin:12px 0 0;background:var(--inset);border:1px solid var(--divider);border-radius:var(--radius-control);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:1rem/1.8 Consolas,var(--face)}
-.tplChip,#templateStudio .tplChip{display:inline-block;flex:none;padding:0 4px;color:var(--accent);background:var(--selected);font:var(--weight-emphasis) var(--type-control)/1.5 Consolas,monospace;border-radius:var(--radius-small)}
-.tplExamples{margin:10px 0}
-.tplExample{display:grid;grid-template-columns:auto minmax(5em,.38fr) minmax(0,1fr);align-items:baseline;gap:12px;padding:7px 0;font-size:var(--type-control);user-select:text}
-.tplExample strong{font-weight:var(--weight-emphasis)}
-.tplExample span:last-child{white-space:pre-wrap;color:var(--text)}
-.tplActions{flex-wrap:wrap}
-#templateDialog .tplActions{margin-top:14px}
-.tplEffect,.tplGuide{border-top:1px solid var(--divider);margin-top:18px}
-#templateDetail .tplEffect h3{color:var(--ink)}
+/* 标记在文字下方。与 textarea 共用内边距、行高和断行规则，光标和系统选区保持原生。 */
+.phraseSource{position:relative;min-width:0;background:var(--field);border-radius:var(--radius-control)}
+.phraseSource:focus-within{background:var(--field-focus)}
+.phraseSource .phraseInk,.phraseSource textarea.wt-input,#fields .phraseSource #phraseText,#templates .phraseSource textarea.wt-input{
+  display:block;margin:0;width:100%;padding:9px 11px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;
+  font:1rem/1.75 Consolas,var(--face);tab-size:4;letter-spacing:normal;font-variation-settings:var(--axes);font-optical-sizing:var(--optical);
+}
+.phraseSource .phraseInk{position:absolute;inset:1px;width:calc(100% - 2px);overflow:hidden;pointer-events:none;user-select:none;color:transparent}
+.phraseInk .slot{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:3px}
+.phraseInk .fn{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:3px}
+.phraseSource textarea.wt-input,#fields .phraseSource #phraseText{background:transparent;position:relative;resize:vertical;z-index:1}
+#fields .phraseSource #phraseText,#fields .phraseInk{font:var(--type-control)/1.65 Consolas,var(--face);padding:8px}
+#fields .phraseSource #phraseText{min-height:6.5rem}
+#templateBody{min-height:7rem;height:18vh}
+#templateExample{min-height:5.2rem}
+#templateDetail .tplLine{margin-top:16px;margin-bottom:6px;flex-wrap:wrap;font-size:var(--type-control)}
+#templateDetail .tplLine label{padding-block:4px}
 #templates .tplTip{color:var(--muted)}
-.tplGuide{font-size:var(--type-control);padding-top:12px}
-.tplGuide summary{color:var(--accent);cursor:pointer}
-.tplGuide .tplLine{flex-wrap:wrap}
+#templates .tplResult:not(:empty){margin:12px 0 18px;font-size:1rem;white-space:pre-wrap}
+#templates .tplResult:empty,#templates .tplMeaning:empty{display:none}
+#templates .tplMeaning{color:var(--accent);margin-top:5px}
+.tplSignature{display:block;font:1rem/1.6 Consolas,var(--face);color:var(--accent);user-select:text;margin-top:14px}
+.tplReading{margin-bottom:14px}
+.tplExplain{display:grid;width:100%;grid-template-columns:minmax(5.8em,20%) minmax(0,1fr);align-items:baseline;text-align:left;white-space:normal;gap:8px;padding:8px;font-size:var(--type-control);line-height:1.65}
+.tplExplain[aria-pressed=true]{background:var(--selected)}
+.tplExplain code{font:1rem/1.5 Consolas,var(--face);color:var(--accent)}
+.tplExplain span{color:var(--text);overflow-wrap:anywhere}
+.tplActions,.tplLinks{flex-wrap:wrap}
+.tplLinks{display:flex;align-items:center;gap:6px;margin-top:1rem;border-top:1px solid var(--divider);padding-top:.7rem;color:var(--muted);font-size:var(--type-control)}
+.tplLinks+.tplLinks{margin-top:0;border:none;padding-top:0}
+.tplLinks button{font-size:var(--type-control);padding-inline:4px}
+#templateDialog .tplActions{margin-top:14px}
 #templateStudio .wt-input,#templateDialog>.wt-input{width:100%;min-width:0;font-size:1rem}
 #templateStudio>label,#templateDialog>label{display:block;font-weight:var(--weight-emphasis);margin:18px 0 6px}
 #templateStudio>.tplLine{margin:16px 0 6px;flex-wrap:wrap}
 #templateStudio>.tplLine label{margin:0 auto 0 0;font-weight:var(--weight-emphasis)}
-#templateBody{min-height:6rem;height:16vh;font-family:Consolas,var(--face);line-height:1.7;resize:vertical;display:block}
-#templateDescription{margin-top:8px}
-.tplFieldRow{padding:5px 0;flex-wrap:wrap}
-#templateStudio .tplFieldRow input{flex:1;min-width:5em}
-.tplFieldRow button{font-size:var(--type-control);padding:4px}
-.tplExtra{display:grid;grid-template-columns:minmax(7em,.38fr) 1fr;gap:6px;margin-bottom:10px}
-.tplExtra textarea{resize:vertical}
-.tplExtra textarea:not([hidden])+textarea{grid-column:1/-1}
-#fields .tplItem label{display:flex;flex-wrap:wrap;align-items:center;gap:7px;line-height:1.4;overflow-wrap:anywhere;margin:9px 0 4px;font-size:var(--type-control)}
-#fields .tplItem .tplChip{font-size:var(--type-meta)}
-#fields .tplItem textarea{min-height:3.8rem;height:4.2rem}
-#fields .tplCode #phraseText{min-height:4.4rem;font:var(--type-control)/1.55 Consolas,var(--face)}
-#fields:has(.tplCode) .tplSelectRow{margin-top:5px}
-#fields:has(.tplCode) .tplLine{margin-top:5px}
-#fields:has(.tplCode) .tplItem label{margin:6px 0 3px}
-#fields:has(.tplCode) .tplItem:not(:has(.tplListTools)) textarea{height:3.8rem}
-#fields .tplHint{font-size:var(--type-meta);line-height:1.5}
-.tplValues[inert]{opacity:.55}
-.tplCustom{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--type-meta);color:var(--muted)}
-.tplCustom button{font-size:inherit;padding-inline:4px}
 #templateDialog{width:min(32rem,94vw);max-height:90vh;color:var(--ink);background:var(--popup);border:1px solid var(--line);border-radius:var(--radius-overlay);padding:18px 20px;box-shadow:var(--shadow-pane);overflow-wrap:anywhere}
 #templateDialog::backdrop{background:color-mix(in srgb,var(--shadow) 28%,transparent)}
 #templateDialog>.line{justify-content:space-between;margin-bottom:12px}
 #templateDialog .tplActions{justify-content:flex-end}
 #templateDialog textarea{resize:vertical}
-.tplInserts{max-height:55vh;overflow:auto}
+.tplInserts{max-height:40vh;overflow:auto;margin-block:8px}
+.tplInsertDetail{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line);gap:4px 10px}
+.tplInsertDetail p{grid-column:1/-1}
+.tplInsertDetail code{user-select:text;white-space:pre-wrap;color:var(--accent);font:var(--type-control)/1.6 Consolas,var(--face)}
+.tplInserts .tplEntry{display:flex;gap:8px}
 .tplInserts button{width:100%;justify-content:space-between;white-space:normal;text-align:left}
 .tplInserts code{font:var(--type-meta)/1.6 Consolas,var(--face);color:var(--muted);text-align:right}
 @container(max-width:48rem){
@@ -96,19 +105,22 @@
   #templateDetail,#templateStudio{padding:14px}
   .tplActions{gap:5px}
   .tplActions button{padding-inline:7px;font-size:var(--type-control)}
-  .tplExample{gap:7px;grid-template-columns:auto 1fr}
-  .tplExample span:last-child{grid-column:2}
+  .tplExplain{grid-template-columns:1fr;gap:1px}
 }
 @container(max-width:36rem){
   .tplBar .search{order:4;max-width:none;flex:1 1 100%}
   .tplBar h1{flex:1;font-size:1.16rem}
   #templateNew{padding-inline:8px}
-  .tplLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.8fr) minmax(0,1.2fr)}
+  .tplLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #templateNav{gap:6px;padding:0;border:0;background:none}
+  #templateList{display:none}
+  #templateCompact{display:block;width:100%}
+  #templateDetail .tplLine{margin:5px 0 3px}
+  #templateDetail .tplHeading h2{font-size:1.1rem}
+  #templateDetail .tplActions button{min-height:2rem}
+  #templateDetail .tplIntro{margin:5px 0;font-size:var(--type-control)}
   .tplLayout:has(#templateStudio:not([hidden])){grid-template-rows:minmax(0,1fr)}
-  .tplLayout:has(#templateStudio:not([hidden])) #templateList{display:none}
-  .tplEntry{padding:5px 10px}
-  #templateList h3{margin:6px 10px 2px}
-  #templateList p{margin:0 0 4px;padding-block:0}
+  .tplLayout:has(#templateStudio:not([hidden])) #templateNav{display:none}
 }
 @media(max-width:760px){
   .heading:has(#templateOpen:not([hidden])){display:grid;grid-template-columns:minmax(0,auto) auto 1fr;gap:3px 6px}
@@ -118,8 +130,11 @@
 }
 @media(max-height:600px){
   #fields .tplSelectRow{margin-top:5px}
-  #fields:has(#templateSelect) .tplLine,#fields .tplItem label{margin-block:5px 2px}
-  #fields .tplItem textarea,#fields .tplRaw textarea{min-height:4.2rem}
+  #fields:has(#templateSelect) .tplLine{margin-block:5px 2px}
+  #fields .tplRaw textarea{min-height:4.2rem}
   #editor:has(#templateSelect) .buttons{margin-top:5px;padding-top:6px}
   #editor:has(#templateSelect) h2{font-size:1.15rem}
+}
+@media(max-height:710px){
+  #fields .phraseSource #phraseText{height:5rem;min-height:4rem}
 }

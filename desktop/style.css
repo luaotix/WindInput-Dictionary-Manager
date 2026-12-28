@@ -43,7 +43,7 @@ header>.wt-btn{padding-inline:var(--space-4)}
 header>.search,header>.wt-btn.control,header>.segments{border-color:var(--line);background:var(--control);border-radius:var(--radius-control)}
 header>.wt-btn.control:hover{background:var(--hover);border-color:var(--focus)}
 .search{flex:1;min-width:0;background:var(--field);border:1px solid var(--control-line);border-radius:var(--radius-panel);padding:0 12px;color:var(--muted);gap:12px}
-header>.search:focus-within{background:var(--field-focus);border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+header>.search.keyboardSearch:has(#query:focus){outline:2px solid var(--focus);outline-offset:1px}
 .search input{flex:1;color:var(--ink);outline:none}
 .search input::placeholder{color:var(--muted)}
 kbd,#page{background:var(--chip);border:1px solid var(--line);border-radius:var(--radius-small);padding:2px 6px;font:inherit;font-size:var(--type-meta)}
@@ -67,6 +67,9 @@ h1{font-size:var(--type-heading)}
 #results button{font-weight:var(--weight-body);width:100%;border-radius:0;border-bottom:1px solid var(--divider);color:var(--text)}
 #results button.selected{background:var(--pale);box-shadow:inset 3px 0 var(--accent)}
 #results [data-col=word]{font-weight:var(--weight-name);color:var(--ink)}
+#results.wrapText .columns{height:auto;min-height:var(--row);align-items:start;padding-block:max(0px,(var(--row) - 1lh - 1px)/2)}
+#results.wrapText .rowWrap :is(input,.phrasePower){top:calc(var(--row)/2)}
+#results.wrapText [data-col=word]{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
 #results [data-col=book]{font-size:var(--type-control);color:var(--muted)}
 #results [data-col=code]{user-select:text}
 .source{display:inline-flex;gap:7px;align-items:center;max-width:100%;vertical-align:middle}
@@ -74,8 +77,12 @@ h1{font-size:var(--type-heading)}
 .system{background:var(--mark-teal)}.ext{background:var(--mark-purple)}.temp{background:var(--mark-orange)}.off{background:none;border:1px solid var(--muted)}
 .empty{color:var(--muted);padding:50px 12px;text-align:center}
 footer button,#dismiss,#cancel,#clear{min-width:34px;min-height:34px;padding:6px}
-footer{padding:6px 12px 6px 17px;border-top:1px solid var(--line);gap:5px;font-variant-numeric:tabular-nums}
-#range{margin-right:auto}
+footer{padding:6px 12px 6px 17px;border-top:1px solid var(--line);gap:4px 1rem;font-variant-numeric:tabular-nums}
+#range{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wrapOption,.pagination{display:flex;align-items:center;gap:5px}
+.wrapOption{margin-right:auto;color:var(--text);min-height:var(--control-height);cursor:pointer}
+.wrapOption input{margin:0;width:var(--icon-small);height:var(--icon-small);cursor:pointer}
+.wrapOption:hover{color:var(--accent)}
 #page{border-radius:var(--radius-control);border-color:var(--control-line);min-height:var(--control-height);font-size:inherit;text-align:center;width:4.5em;background:var(--field)}
 #detail{width:clamp(243px,25vw,362px);min-width:0;overflow:auto}
 #wordHeading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);align-items:start}
@@ -92,7 +99,8 @@ h3{font-size:1rem;margin:18px 0 6px}
 #other div{border-bottom:1px solid var(--divider);padding:10px 0}
 #other p{display:flex;justify-content:space-between;color:var(--muted);font-size:var(--type-meta);gap:8px;margin-top:3px}
 @container (max-width:600px){.columns{--inset-x:10px;--check-space:21px;--column-gap:9px;font-size:var(--type-control)}.columns>[data-col=weight]{padding-right:4px}}
-@container (max-width:460px){#range{display:none}footer{justify-content:center}}
+@container (max-width:460px){#range{display:none}footer{padding-inline:6px;gap:2px 6px;justify-content:center;flex-wrap:wrap}}
+@container (max-width:330px){footer{font-size:clamp(11px,4.4cqw,var(--type-meta))}.pagination{gap:1px}#page{width:3.5em}}
 @media(max-width:940px){.control,.segments button{padding-inline:9px}header{gap:8px}.search kbd{display:none}#detail{padding:12px}main{padding-left:5px}.heading{gap:6px}}
 @media(max-height:600px){.brand{height:60px}aside button{height:var(--control-height)}.heading{margin:10px 0}main{padding-block:8px}.bottom span{display:none}}
 @media(max-width:830px){#detail{width:210px}#everywhere svg{display:none}.heading h1{font-size:1.2rem}.work{gap:8px}}

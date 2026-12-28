@@ -1,6 +1,6 @@
-// 模板只生成清风原文。样例用于说明，永远不作为实际填写值保存。
+// 预制示例与可复用的原文共用一份定义。个人模板保留旧版字段，供已有默认值和分库引用继续使用。
 const PhraseModel=(()=>{
-  const types={text:'单行文本',multi:'多行文本',file:'文件',folder:'目录',number:'数字',choice:'选项',list:'候选列表'};
+  const types=new Set(['text','multi','file','folder','number','choice','list']);
   const builtins=[],inserts=[];
   const field=(name,type='text',initial='',options=[])=>({name,type,initial,options});
   const choice=(name,...choices)=>field(name,'choice',choices[0],choices);
@@ -21,19 +21,19 @@ const PhraseModel=(()=>{
   add('date','指定日期格式','用 YYYY、MM、DD 表示年、月、日，可混排中文、星期或农历。','{date("__1__")}',[field('日期格式','text','YYYY年M月D日')]);
   add('relative','相对日期','在今天的基础上向前或向后推算，例如 +1d 为明天，-1w 为一周前。','{date("__1__", "__2__")}',
     [field('日期格式','text','YYYY-MM-DD'),field('偏移量','text','+1d')]);
-  add('time','当前时间','可选择是否显示秒。','{time("__1__")}',[choice('时间格式','HH:mm:ss','HH:mm','HH时mm分')]);
+  add('time','当前时间','用 HH:mm 显示时分，在末尾加上 :ss 一起显示秒。','{time("__1__")}',[choice('时间格式','HH:mm:ss','HH:mm','HH时mm分')]);
   add('lunar','农历与节日','输入当天的干支年、农历月日，传统节日当天附加节日名。','$LY年$LMD$LF',[],[],'phrases');
   add('stamp','日期和时间','按年、月、日、时、分、秒输入当前时间。','{now()}');
   group='字符与候选组';
   add('symbols','字符组','一个编码展开多个单字符，按填写的顺序排列。','$AA("__1__", "__2__")',['组名','字符'],['常用标记','✓✗★☆']);
-  add('list','多条候选','一个编码提供多段文字，每行一项。选择其中一项上屏。','$SS("__1__", __2__)',
-    ['组名',field('候选列表','list')],['常用回复','收到。\n稍等，我看一下。\n谢谢！']);
+  add('list','多条候选','一个编码列出多段文字，每对引号里写一条。','$SS("__1__", "__2__", "__3__", "__4__")',
+    ['组名','第一条','第二条','第三条'],['常用回复','收到。','稍等，我看一下。','谢谢！']);
   add('sites','网站菜单','一个编码下提供两个网站入口，可复制后扩充。','$SS("__1__", $CC("__2__", open("__3__")), $CC("__4__", open("__5__")))',
     ['组名','名称一','网址一','名称二','网址二'],['常用网站','清风','https://windinput.com','文档','https://windinput.com/docs']);
   group='打开与启动';
   for(const [id,name,type,example] of [['web','网址','text','https://windinput.com'],['file','文件','file','D:\\资料\\手册.pdf'],['folder','目录','folder','D:\\笔记']])
     add(id,'打开'+name,'用系统默认应用打开指定'+name+'。','$CC("__1__", open("__2__"))',['候选显示',field(name,type)],['打开'+name,example]);
-  add('run','启动程序','选择可执行文件，选中候选时由清风启动。','$CC("__1__", proc.run("__2__"))',
+  add('run','启动程序','指定可执行文件，选中候选时由清风启动。','$CC("__1__", proc.run("__2__"))',
     ['候选显示',field('程序','file')],['记事本','notepad.exe']);
   add('search','用网站搜索剪贴板','将剪贴板文字编码后附加到搜索地址。','$CC("__1__搜索", open("__2__{url(clip())}"))',
     ['网站名称','搜索地址'],['必应','https://www.bing.com/search?q=']);
@@ -60,7 +60,7 @@ const PhraseModel=(()=>{
 
   // 按具体操作解释预制模板。示例编码由用户自行指定，仅用于演示。
   const examples={
-    type:['shd','候选里看到「收到」，选中后输入「好的，已经收到，谢谢！」。','把简短的提示写在第一格，长句写在第二格。type 会直接输入文字，剪贴板内容保持不变。'],
+    type:['shd','候选里看到「收到」，选中后输入「好的，已经收到，谢谢！」。','把「收到」改成自己的简称，引号里的长句就是要输入的全文。type 会直接输入文字，剪贴板内容保持不变。'],
     pair:['kh','选中「」后，光标落在两个引号中间，可以直接写字。','每个编号出现两次，只需填一次。开启标点配对后，可以用清风设置的跳出键越过右侧符号。'],
     copy:['yx','选中「邮箱」，剪贴板变成 hello@example.org，随后可以粘贴。','clip.copy 会替换剪贴板中的内容。想直接把邮箱填到光标处，可用「显示简称，上屏全文」。'],
     again:['zfs','上一次输入了「明天见」，这次选中候选又会输入「明天见」。','last() 读取最近一次通过清风输入的文字，打开网址等操作不算一次文字输入。'],
@@ -70,12 +70,12 @@ const PhraseModel=(()=>{
     lunar:['nlj','端午节当天可以得到「丙午年五月初五端午节」这样的日期。','LY 是干支年，LMD 是农历月日，LF 只在传统节日有内容。想显示生肖可以加 $LZ。'],
     stamp:['rqsj','例如在 2026 年 6 月 8 日上午九点整，输入「2026-06-08 09:00:00」。','now() 使用固定的日期和时间格式。想用作文件名，可选「指定日期格式」填 YYYYMMDD-HHmmss。'],
     symbols:['bj','可以从 ✓、✗、★、☆ 中选一个符号输入。','字符之间无需分隔。$AA 按单个字符拆开，想让一整句话成为一个候选，请用「多条候选」。'],
-    list:['hf','可以从三条回复中选一句，例如「稍等，我看一下。」。','每行填一条，空行会跳过。$SS 保留每一条的完整内容，遇到重码时先选组名再选句子。'],
+    list:['hf','可以从三条回复中选一句，例如「稍等，我看一下。」。','用英文逗号分隔各项，可按需增减。$SS 保留每一条的完整内容，遇到重码时先选组名再选句子。'],
     sites:['wz','选「清风」访问网站首页，选「文档」打开清风文档。','$SS 可以把几条 $CC 命令放在同一个菜单里。每个站点用一个名称和一个完整网址。'],
     web:['qfw','选「打开网址」，默认浏览器打开清风官网。','填写带 https:// 的完整网址。open 会打开网页，若只想输入链接文字，请选「显示简称，上屏全文」。'],
-    file:['sc','选「打开文件」，系统会用默认应用打开 D 盘资料目录里的手册。','可以点「浏览」选择文件。路径框里照常填写，WDM 会把反斜杠转换为清风命令里的写法。'],
-    folder:['bjml','选「打开目录」，文件资源管理器打开 D 盘的笔记目录。','点「浏览」选一个已有目录。路径框里用单个反斜杠，直接编写命令原文时每个反斜杠要写两次。'],
-    run:['jsb','选「记事本」后启动 Windows 记事本。','proc.run 启动指定程序。请通过「浏览」选择你信任的程序，程序路径框只填可执行文件的路径。'],
+    file:['sc','选「打开文件」，系统会用默认应用打开 D 盘资料目录里的手册。','在原文里每个反斜杠写两次。使用模板时可点「浏览」插入转义后的路径。'],
+    folder:['bjml','选「打开目录」，文件资源管理器打开 D 盘的笔记目录。','原文里的双反斜杠表示一个路径分隔符。使用模板时也可点「浏览」选目录。'],
+    run:['jsb','选「记事本」后启动 Windows 记事本。','proc.run 启动指定程序。使用模板时可以点「浏览」选择你信任的程序。'],
     search:['ss','复制「清风输入法」后选「必应搜索」，浏览器打开相应的搜索结果。','搜索地址填到查询参数的等号为止。选中时会把剪贴板文字发送给这个网站，请先确认复制的内容。'],
     paste:['jtb','先复制「会议纪要」，再选「粘贴文字」，光标处会输入「会议纪要」。','clip() 读取当前剪贴板里的纯文本。若只复制了图片或剪贴板为空，就没有文字可输入。'],
     last:['ls','序号填 1 会取出上一次输入的文字，改成 2 会取出上上次的文字。','从 1 开始倒数。历史记录不够时取到空文本，可能看不到这条候选。'],
@@ -129,10 +129,10 @@ const PhraseModel=(()=>{
         else if(!quoted&&fixed[i]==='{')depth++;
         else if(!quoted&&fixed[i]==='}'&&depth)depth--;
       }
-      parts.push({fixed,quoted,expression:command||depth>0,field:t.fields.find(f=>f.slot===m[1])});
+      parts.push({fixed,quoted,field:t.fields.find(f=>f.slot===m[1])});
       last=m.index+m[0].length;
     }
-    return {parts,end:t.body.slice(last),command};
+    return {parts,end:t.body.slice(last)};
   }
   function check(t){
     if(!t.name.trim()||t.name.length>64)return '请填写模板名称，最多 64 个字。';
@@ -141,10 +141,8 @@ const PhraseModel=(()=>{
     if(slots(t.body).some(s=>!(/^[1-9]\d{0,3}$/.test(s))))return '占位符从 __1__ 开始编号，数字前不加 0，最多四位。';
     if(new Set(t.fields.map(f=>f.name)).size!==t.fields.length)return '两个占位符用了相同的名称，请修改其中一个。';
     const {parts}=parse(t);
-    for(const {field:f,quoted,expression} of parts){
-      if(!f||!Object.hasOwn(types,f.type)||!f.name.trim()||f.name.length>40)return '请检查占位符的名称和类型。';
-      if(f.type==='list'&&quoted)return '候选列表需要放在引号外，例如 $SS("回复", __2__)。';
-      if(expression&&!quoted&&!['number','list'].includes(f.type))return '请把「'+f.name+'」放在英文双引号内。';
+    for(const {field:f} of parts){
+      if(!f||!types.has(f.type)||!f.name.trim()||f.name.length>40)return '请检查占位符的名称和类型。';
       if(f.type==='choice'&&(!f.options.length||!f.options.includes(f.initial)))return '请为「'+f.name+'」填写选项并选择默认值。';
       if(!['multi','list'].includes(f.type)&&/[\r\n]/.test(f.initial))return '「'+f.name+'」的默认值只能有一行。';
       if(f.type==='number'&&f.initial&&!/^-?\d+$/.test(f.initial))return '「'+f.name+'」的默认值须为整数。';
@@ -158,7 +156,7 @@ const PhraseModel=(()=>{
     for(const {fixed,quoted,field:f} of parts){
       const raw=values.get(f.name)??f.initial;
       let v=raw;
-      if(!v&&(preview===true||preview&&preview.has(f.slot)))v=tag(f.slot);
+      if(!v&&preview)v=tag(f.slot);
       else if(f.type==='list')v=v.split(/\r?\n/).filter(s=>s.trim()).map(s=>'"'+escape(s)+'"').join(', ');
       else if(quoted)v=escape(v);
       else if(f.type!=='number')v=v.replaceAll('$','$$$$').replace(/[{}]/g,c=>'\\'+c);
@@ -167,66 +165,9 @@ const PhraseModel=(()=>{
     }
     return result+end;
   }
-  function endQuote(word,start){
-    while(start<word.length&&word[start]!=='"')start+=word[start]==='\\'?2:1;
-    return start;
+  function example(t){
+    if(!t.group)return t.body;
+    return render(t,new Map(t.fields.map((f,i)=>[f.name,t.sample[i]??f.initial])));
   }
-  // 仅识别可无损还原的完整字符串，不用用户模板构造正则。
-  function match(t,word,editing=false){
-    const {parts,end}=parse(t),values=new Map();
-    if(!parts.length)return editing&&word===t.body?values:null;
-    if(!editing&&!parts[0].fixed)return null;
-    function finish(){
-      if(render(t,values)!==word)return null;
-      if(editing)for(const f of t.fields)if(values.get(f.name)===tag(f.slot))values.set(f.name,'');
-      return values;
-    }
-    if(t.body===builtins.find(x=>x.id==='pair').body){
-      const m=/^\$CC\("(?:\\.|[^"\\])*", ime\.pair\("((?:\\.|[^"\\])*)", "((?:\\.|[^"\\])*)"\)\)$/.exec(word);
-      if(!m)return null;
-      t.fields.forEach((f,i)=>values.set(f.name,unescape(m[i+1])));
-      if([...values.values()].some(s=>/[\r\n]/.test(s)))return null;
-      return finish();
-    }
-    const pending=new Set();
-    let offset=0;
-    for(const [i,{fixed,quoted,field:f}] of parts.entries()){
-      if(!word.startsWith(fixed,offset))return null;
-      offset+=fixed.length;
-      const next=parts[i+1]?.fixed??end;
-      let stop=offset,value;
-      if(editing&&word.startsWith(tag(f.slot),offset)&&word.startsWith(next,offset+tag(f.slot).length)){
-        stop=offset+tag(f.slot).length;
-        pending.add(f.slot);
-        value='';
-      }else if(f.type==='list'){
-        const rows=[];
-        while(word[stop]==='"'){
-          const begin=stop+1;
-          stop=endQuote(word,begin);
-          if(stop>=word.length)return null;
-          rows.push(unescape(word.slice(begin,stop++)));
-          if(!word.startsWith(', "',stop))break;
-          stop+=2;
-        }
-        value=rows.join('\n');
-      }else if(quoted){
-        const suffix=next.indexOf('"');
-        if(suffix<0)return null;
-        stop=endQuote(word,offset)-suffix;
-      }else if(next)stop=word.indexOf(next,offset);
-      else if(i===parts.length-1)stop=word.length;
-      if(stop<offset||(!editing&&stop===offset))return null;
-      value??=unescape(word.slice(offset,stop));
-      // textarea 会把 CR 和 CRLF 规范成 LF，这类原文不能交给表单回填。
-      if((values.has(f.name)&&values.get(f.name)!==value)||value.includes('\r')||(!['multi','list'].includes(f.type)&&value.includes('\n'))||
-        (f.type==='choice'&&!f.options.includes(value))||(f.type==='number'&&(!editing||value)&&!/^-?\d+$/.test(value)))return null;
-      values.set(f.name,value);
-      offset=stop;
-    }
-    if(word.slice(offset)!==end)return null;
-    if(editing&&render(t,values,pending)===word)return values;
-    return finish();
-  }
-  return {types,builtins,inserts,field,slots,upgrade,tag,render,check,match,unescape};
+  return {builtins,inserts,field,slots,upgrade,tag,render,check,example,escape,unescape};
 })();

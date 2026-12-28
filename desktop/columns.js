@@ -11,6 +11,31 @@ const columnHeader=$('columnHeader'),labels=columnHeader.querySelector('.labels'
 const headers=Object.fromEntries([...labels.querySelectorAll('[data-col]')].map(el=>[el.dataset.col,el]));
 let resultColumns=[],columnDrag=null;
 
+const wrapKey=()=>phraseMode()?'wrapPhrases':'wrapWords';
+function showWrapping(){
+  const enabled=settingsData[wrapKey()]===true;
+  $('wrapText').checked=enabled;
+  $('wrapText').disabled=!revision;
+  $('results').classList.toggle('wrapText',enabled);
+}
+$('wrapText').onchange=async()=>{
+  const key=wrapKey(),enabled=$('wrapText').checked;
+  const point=resultAnchor();
+  settingsData[key]=enabled;
+  showWrapping();
+  alignResult(point);
+  savePosition();
+  try{await send('settings',{revision,[key]:enabled})}
+  catch(error){
+    if(settingsData[key]!==enabled)return;
+    settingsData[key]=!enabled;
+    const current=resultAnchor();
+    showWrapping();
+    alignResult(current);
+    warn('自动换行未保存。'+error.message,'error');
+  }
+};
+
 function columnOrder(saved){
   if(specialColumns()){
     const keys=Object.keys(layoutWidths());
@@ -63,10 +88,14 @@ function columnPlan(view,row,keys,factors){
   return {base,minimum,sizes,inset,status:keys.indexOf('status'),left:parseFloat(style.paddingLeft),gap};
 }
 function applyColumnPlan(style,{sizes,inset,status,left,gap}){
-  style.setProperty('--columns',sizes.map(px=>px+'px').join(' '));
+  const columns=sizes.map(px=>px+'px').join(' ');
+  const point=style===$('tablebox').style&&$('wrapText').checked&&!$('results').inert&&
+    style.getPropertyValue('--columns')!==columns?resultAnchor():null;
+  style.setProperty('--columns',columns);
   style.setProperty('--table-width',(inset+sizes.reduce((a,b)=>a+b,0))+'px');
   // 开关与整行按钮平级。列拖动、缩放时跟随同一份列宽计算。
   if(status>=0)style.setProperty('--phrase-switch-x',(left+sizes.slice(0,status).reduce((x,w)=>x+w+gap,0))+'px');
+  if(point)alignResult(point);
 }
 function sizeColumns(factors=columnWidths(prefs[widthsKey()])){
   if(!resultColumns.length)return;
@@ -77,6 +106,7 @@ function sizeColumns(factors=columnWidths(prefs[widthsKey()])){
 }
 function layoutColumns(phrases=$('tablebox').classList.contains('phraseTable')){
   columnDrag?.cancel();
+  showWrapping();
   const next=visibleColumns(columnOrder(prefs[orderKey()]),phrases);
   const changedMode=resultColumns.length!==next.length||resultColumns.some(k=>!next.includes(k));
   $('tablebox').classList.toggle('phraseTable',phrases);

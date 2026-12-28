@@ -38,10 +38,7 @@
 @media(max-height:760px){
   #fields:has(#templateSelect) .wt-input:not(textarea){min-height:2.05rem;padding-block:3px}
   #fields:has(#templateSelect) .tplLine{margin:3px 0 2px}
-  #fields:has(#templateSelect) .tplItem label{margin:4px 0 2px}
   #fields:has(#templateSelect) .phraseOptions{margin-top:5px}
-  #fields:has(#templateSelect) .tplCode #phraseText{min-height:3.7rem;padding-block:4px}
-  #fields:has(#templateSelect) .tplItem:not(:has(.tplListTools)) textarea{min-height:3.5rem;height:3.5rem;padding-block:3px}
   #editor:has(#templateSelect) .buttons{margin-top:5px;padding-top:6px}
 }
 /* 列表开关占用状态列内的空间，不嵌套在整行按钮中。 */

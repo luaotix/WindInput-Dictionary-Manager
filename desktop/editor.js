@@ -14,6 +14,7 @@ function dirtyEditor(){
 $('editStay').onclick=()=>$('editExit').close();
 $('editDiscard').onclick=()=>{
   $('editExit').close();
+  if(TemplateStudio.guardClose())return;
   saveWorkspace();
   post('closeEditor');
 };
@@ -366,6 +367,7 @@ async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
   }
   if(action!=='restore'&&!$('templateSelect'))fields.append(node('p','保存前自动备份涉及的词库。'));
   initialFields=editorValues();
+  if(phraseOptions?.text!==undefined)initialFields.phraseText='';
 }
 function showHistory(history){
   const fields=$('fields');
