@@ -132,7 +132,7 @@ function changeLimitMode(){
   const mode=$('limitMode').value;
   $('backupLimit').hidden=$('backupLimit').disabled=$('limitUnit').hidden=mode==='forever';
   $('backupLimit').value=suggestedLimits[mode];
-  $('limitUnit').textContent=mode==='records'?'条':'MB';
+  $('limitUnit').textContent=mode==='records'?'条':'MiB';
 }
 function dismissStoragePrompts(){
   $('cacheReview').hidden=true;

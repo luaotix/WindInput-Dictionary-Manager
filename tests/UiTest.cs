@@ -542,6 +542,10 @@ partial class MainWindow
             }
             await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))");
             await Wait("document.activeElement===$('query')&&getComputedStyle($('query').parentElement).outlineStyle==='solid'");
+            await TestEditorActions();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_ACTIONS")=="1"){File.WriteAllText(result,"PASS");return;}
+            await TestEntryNotes();
+            if(Environment.GetEnvironmentVariable("WDM_TEST_NOTES")=="1"){File.WriteAllText(result,"PASS");return;}
             await TestWrapText();
             if(Environment.GetEnvironmentVariable("WDM_TEST_WRAP")=="1"){File.WriteAllText(result,"PASS");return;}
             await TestPhraseTemplates();
@@ -716,7 +720,7 @@ partial class MainWindow
             await web.ExecuteScriptAsync("$('query').value='清风';mod('e')");
             await Wait("!exact && !$('results').inert && currentRows.length===2");
             await web.ExecuteScriptAsync("$('allRows').click()");
-            await Wait("selection.size===2 && $('move').hidden && $('weights').hidden && $('remove').hidden && $('selectedCount').textContent.includes('分开操作')");
+            await Wait("selection.size===2 && $('move').hidden && !$('weights') && $('remove').hidden && $('selectedCount').textContent.includes('分开操作')");
             await web.ExecuteScriptAsync("$('unselect').click();$('clear').click()");
             await Wait("!$('results').inert && currentRows[0].word==='星河'");
             await web.ExecuteScriptAsync("mod('n')");
@@ -1255,12 +1259,11 @@ partial class MainWindow
             await web.ExecuteScriptAsync("$('refresh').click()");
             await Wait("$('results').children.length===4 && !$('refresh').disabled");
             await web.ExecuteScriptAsync("$('results').querySelector('input').click();$('selectMatches').click()");
-            await Wait("selection.size===3");
-            await web.ExecuteScriptAsync("$('weights').click();$('weightMode').value='multiply';$('weightValue').value='1.5';$('weightValue').dispatchEvent(new Event('input'))");
-            await Wait("selection.size===3 && !$('editor').hidden");
-            await Capture("weights");
-            await web.ExecuteScriptAsync("$('apply').click()");
-            await Wait("!editing && currentRows[0].weight==='12000' && currentRows.some(r=>r.weight==='5250') && currentRows.some(r=>r.weight==='900')");
+            await Wait("selection.size===3 && !$('weights') && $('move').textContent==='移动'");
+            await web.ExecuteScriptAsync("$('unselect').click();act(currentRows.findIndex(r=>r.book===lit().id));$('single-edit').click()");
+            await Wait("editing && $('editWeight').value==='3500'");
+            await web.ExecuteScriptAsync("$('editWeight').value='5250';$('apply').click()");
+            await Wait("!editing && !$('results').inert && currentRows.some(r=>r.book===lit().id && r.weight==='5250') && currentRows[0].weight==='8000'");
             await web.ExecuteScriptAsync("$('manage').click();card(lit()).querySelector('.access').click()");
             await Wait("!organizationBusy() && lit().locked");
             await web.ExecuteScriptAsync("$('history').click()");
@@ -1270,7 +1273,7 @@ partial class MainWindow
             await web.ExecuteScriptAsync("$('history').click()");
             await Wait("!!$('backupId')");
             await web.ExecuteScriptAsync("$('apply').click()");
-            await Wait("!editing && currentRows[0].weight==='8000'");
+            await Wait("!editing && !$('results').inert && currentRows[0].weight==='8000' && currentRows.some(r=>r.book===lit().id && r.weight==='3500')");
             await web.ExecuteScriptAsync("$('add').click();$('editWord').value='星河';$('editCode').value='xing he';$('editCode').dispatchEvent(new Event('input',{bubbles:true}));$('apply').click()");
             await Wait("$('failure').textContent.includes('同词同码')");
             await web.ExecuteScriptAsync("$('editWord').value='星辰';$('editCode').value='xing chen';$('editWeight').value='123';$('apply').click()");
@@ -1557,7 +1560,7 @@ partial class MainWindow
             await Wait("!!cleanupPreview?.plan.count");
             await web.ExecuteScriptAsync("$('previewCleanup').click();$('confirmCleanup').click()");
             await Wait("!clearingBackups && cleanupPreview?.plan.count===0 && $('dataStatus').textContent.includes('已清理 1 条') && $('backupId')?.options.length===recordsBefore-1 && $('backupId').value!==selectedBefore");
-            await web.ExecuteScriptAsync("$('dataClose').click();$('abandon').click()");
+            await web.ExecuteScriptAsync("$('dataClose').click();$('cancel').click()");
             await Wait("!editing && !dataDialog.open && !$('settings').disabled");
             await web.ExecuteScriptAsync("$('settings').click();$('storageTab').click()");
             await Wait("!!usageInfo && usageInfo.plan.total>10 && usageInfo.plan.phraseCount>0 && !$('limitTrack').hidden && !$('cacheLimit').closest('details') && $('cacheLimit').offsetWidth>0 && $('clearWebCache').offsetWidth>0 && $('storagePrefs').scrollWidth<=$('storagePrefs').clientWidth");
@@ -1621,7 +1624,7 @@ partial class MainWindow
             await web.ExecuteScriptAsync("$('cancel').click();$('allRows').click();$('maxUses').value='2';$('minIdle').value='10';$('minIdle').oninput()");
             await Wait("!$('results').inert && !selection.size && currentRows.length===2 && currentRows.every(r=>r.temp.idle>=10 && r.temp.uses<=2)");
             await web.ExecuteScriptAsync("act(0,{ctrlKey:true});$('selectMatches').click()");
-            await Wait("selection.size===2 && $('weights').hidden");
+            await Wait("selection.size===2 && !$('weights')");
             await web.ExecuteScriptAsync("$('move').click()");
             await Wait("editing && !$('apply').disabled && buildChange().action==='transferTemp' && books[buildChange().target].name==='随笔' && !dirtyEditor()");
             await Capture("temp-transfer");
@@ -1632,7 +1635,9 @@ partial class MainWindow
             await Wait("currentRows.length===4 && !selection.size");
             await web.ExecuteScriptAsync("act(0);$('single-move').click()");
             await Wait("editing && !$('apply').disabled && books[buildChange().target].name==='随笔'");
-            await web.ExecuteScriptAsync("$('cancel').click();act(0);$('single-delete').click()");
+            await web.ExecuteScriptAsync("$('cancel').click()");
+            await Wait("!editing && !$('detail').hidden && document.activeElement===$('single-move') && $('word').textContent===currentRows[0].word");
+            await web.ExecuteScriptAsync("$('single-delete').click()");
             await Wait("editing && buildChange().action==='deleteTemp'");
             await web.ExecuteScriptAsync("$('apply').click()");
             await Wait("!editing && currentRows.length===3");

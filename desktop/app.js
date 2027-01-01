@@ -84,7 +84,8 @@ function choose(id,keepSlice=false,index=null,position=null){
   paintOrder();
   const queryLabel=scope==='all'?'词条、短语或编码':phrases?'短语或编码':recordMode()?'词条或编码':domain.id==='english'?'英文词条或编码':domain.table?'词条或'+domain.codeLabel:'词条或拼音';
   $('query').placeholder=(phrases||scope==='all'||recordMode()?'搜索':'在当前范围内搜索')+queryLabel;
-  $('query').setAttribute('aria-label','搜索'+queryLabel);
+  $('query').setAttribute('aria-label','搜索'+queryLabel+(recordMode()?'':'，也可搜索备注'));
+  $('query').title=recordMode()?'':'也可搜索备注';
   $('everywhere').hidden=scope==='all'||scope==='phrase';
   $('overrideDetails').hidden=!books[+scope]?.hasOverride||!!slice;
   $('compareCurrent').hidden=phrases||!currentDictionary()||!!slice;
@@ -170,10 +171,11 @@ function navigation(){
   $('books').scrollTop=scroll;
 }
 function closeDetail(manual=false){
-  const point=manual&&$('wrapText').checked?resultAnchor():null;
+  const point=manual&&variableRows()?resultAnchor():null;
   detailId++;
   $('detail').hidden=true;
   $('single').replaceChildren();
+  $('entryNotes').replaceChildren();
   $('phraseState').replaceChildren();
   $('results').querySelector('.selected')?.classList.remove('selected');
   if(manual===true){
@@ -257,7 +259,7 @@ new ResizeObserver(([entry])=>{
 }).observe($('detail'));
 function details(row,button){
   if(button.classList.contains('selected')) return closeDetail(true);
-  const point=$('wrapText').checked?resultAnchor(false,button.parentElement):null;
+  const point=variableRows()?resultAnchor(false,button.parentElement):null;
   closeDetail();
   button.classList.add('selected');
   showCodeNotice(row);
@@ -282,6 +284,7 @@ function details(row,button){
   $('detail').hidden=false;
   if(point){sizeColumns();alignResult(point)}
   singleActions(row,b);
+  showEntryNote(row);
   showPeers(row,b);
   $('other').dataset.code=row.code;
   $('phraseInfo').hidden=!row.phrase;
@@ -296,7 +299,7 @@ function details(row,button){
   post('detail',{ticket:detailId,query:row.word,phrases:phraseMode()});
   recordView();
 }
-function render(result,marks){
+function render(result,marks,notes){
   currentRows=result.rows;
   $('results').inert=false;
   $('selectMatches').disabled=false;
@@ -323,6 +326,11 @@ function render(result,marks){
         node('span',key==='weight'&&b.group==='temp'?'—':row[key]||'—');
       cell.dataset.col=key;
       button.append(cell);
+    }
+    const note=notes?.[keyOf(row)];
+    if(note){
+      row.note=note;
+      button.append(node('small',note,'entryNote'));
     }
     button.title=row.word+' · '+row.code+' · '+(b.isPhrase?phraseDescription(b,row.phrase):b.name);
     button.onclick=e=>rowClick(e,row,button);
@@ -443,7 +451,7 @@ bridge.addEventListener('message',({data:m})=>{
     $('notice').hidden=!m.status;
     Templates.afterSave(m);
   }
-  if(m.op==='search'&&m.ticket===ticket) render(m.result,m.marks);
+  if(m.op==='search'&&m.ticket===ticket) render(m.result,m.marks,m.notes);
   if(m.op==='detail'&&m.ticket===detailId){
     $('matches').textContent=m.result.sources+(phraseMode()?' 个文件 · ':' 个来源 · ')+m.result.total+' 条'+(m.result.total>size?'（前 '+size+' 条）':'');
     for(const row of m.result.rows){

@@ -23,7 +23,7 @@ public static class ProfileFormat
     }
     private static readonly Regex BookFile=new(@"^[0-9A-F]{24}(-[a-z0-9_.-]+)?\.json$",RegexOptions.IgnoreCase);
     private static readonly string[] Settings={"appearance.json","window.json","schemes.json","navigation.json",CodeNotices.FileName,
-        Templates,"palette.txt","window.txt","roots.txt"};
+        Templates,EntryNotes.FileName,"palette.txt","window.txt","roots.txt"};
     public sealed class Review
     {
         public string path {get;internal set;}="";
@@ -84,6 +84,7 @@ public static class ProfileFormat
             case "window.json":return Has("Dpi",JsonValueKind.Number)&&Has("Width",JsonValueKind.Number)&&Has("SidebarWidth",JsonValueKind.Number);
             case "navigation.json":return obj.EnumerateObject().Any(k=>BookFile.IsMatch(k.Name+".json"));
             case CodeNotices.FileName:return Has("ignoredCodes",JsonValueKind.Array);
+            case EntryNotes.FileName:return Has("notes",JsonValueKind.Array)&&Has("version",JsonValueKind.Number);
             case Templates:return Has("templates",JsonValueKind.Array)&&Has("defaults",JsonValueKind.Object)&&Has("recent",JsonValueKind.Array);
             default:return BookFile.IsMatch(name)&&obj.EnumerateObject().Any();
         }

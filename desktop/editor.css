@@ -1,7 +1,22 @@
 .danger:not(.wt-btn){color:var(--danger)}
 button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)}
-#single,#batch,.buttons{display:flex;align-items:center;gap:8px}
+#single,#batch,.batchActions,.editorBar,.editorBar .buttons{display:flex;align-items:center;gap:8px}
+.batchActions{gap:6px}
+#batch .batchActions button{padding-inline:.8em}
+.batchActions:has(#remove[hidden]){display:none}
+.wt-btn.deleteAction{color:var(--danger)}
+.wt-btn.deleteAction:not(:disabled):hover{background:var(--error-soft);color:var(--error);border-color:currentColor}
+#detail{container:detail / inline-size}
+#single:has(#single-supplement):has(#single-move){display:grid;grid-template-columns:1fr auto 1fr 1fr;gap:5px}
+#single .wt-btn{padding-inline:7px}
+@container detail (max-width:15rem){
+  #single:has(#single-supplement):has(#single-move){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #single{margin:12px 0;flex-wrap:wrap;font-size:var(--type-control)}
+#entryNotes{margin:12px 0;font-size:var(--type-control)}
+#entryNotes button{color:var(--accent);padding:4px 0}
+#entryNotes p,.noteSubject{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin:0;max-height:12em;overflow:auto}
+#fields #noteText{height:9em;min-height:5em;resize:vertical;line-height:1.6}
 #single span{color:var(--muted)}
 #recordTools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-left:auto}
 #recordTools button{font-size:var(--type-control);padding:4px 7px}
@@ -22,8 +37,13 @@ button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)
 .rowWrap input,.labels input{position:absolute;top:50%;transform:translateY(-50%);left:17px}
 .rowWrap:has(input:checked) button{background:var(--pale)}
 #editor{display:flex;flex-direction:column;min-width:0;width:clamp(280px,29vw,390px);overflow:auto}
-#editor .line,#editor .buttons{flex:none}
-#editor .line{align-items:center}
+#editor .editorBar{flex:none;flex-wrap:wrap;gap:6px;padding-bottom:9px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#editTitle{margin:0;font-size:1.18rem;text-wrap:balance}
+.editorBar .buttons{margin-left:auto;justify-content:flex-end;flex-wrap:wrap;max-width:100%;gap:6px}
+.editorBar .wt-btn{flex:none;padding-inline:9px;white-space:normal;overflow-wrap:anywhere}
+#editor:has(#saveNext:not([hidden])) .buttons{gap:4px}
+#editor:has(#saveNext:not([hidden])) .wt-btn{padding-inline:6px}
+@media(max-height:760px){#editor .editorBar{padding-bottom:5px;margin-bottom:3px}}
 #fields{flex:1;overflow:auto;padding:3px 6px 10px 0}
 #fields label{display:block;font-weight:var(--weight-emphasis);margin:12px 0 5px}
 #fields .wt-input{display:block;width:100%;font-size:1rem}
@@ -31,7 +51,6 @@ button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)
 #fields .sample p{margin:0;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text)}
 #fields .sample{margin-top:12px}
 #failure{max-height:80px;overflow:auto;overflow-wrap:anywhere;font-size:var(--type-control)}
-#editor .buttons{justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
 .quickCodes,.codeRow,.codeActions,.codeTools{display:flex;align-items:center;gap:6px;min-width:0}
 .quickCodes{grid-column:1/-1;flex-wrap:wrap;gap:4px 14px}
 #quickMore,#addCode{padding:3px 0;color:var(--accent);font-size:var(--type-control)}
@@ -49,7 +68,7 @@ button.danger:not(.wt-btn):hover{background:var(--error-soft);color:var(--error)
 .extraCodes .codeRow,.existingCodes:not(:empty){margin-top:7px}
 @container(max-width:600px){.rowWrap input,.labels input{left:10px}}
 @container(max-width:420px){.columns{--check-space:18px}.rowWrap input,.labels input{width:13px;height:13px}}
-@media(max-width:940px){#editor{width:244px;padding:11px}#single{gap:3px}#single button{padding-inline:7px}#add{padding-inline:8px}header{gap:6px}.search{gap:5px;padding-inline:7px}}
+@media(max-width:940px){#editor{width:244px;padding:11px}#single{gap:3px}#add{padding-inline:8px}header{gap:6px}.search{gap:5px;padding-inline:7px}}
 @media(max-width:790px){#refresh{font-size:0;padding:7px}#refresh svg{width:17px;height:17px}}
 @media(max-width:725px){.work:has(#editor:not([hidden])) #tablebox{display:none}#editor{width:100%}}
 @media(max-width:725px),(max-height:420px){

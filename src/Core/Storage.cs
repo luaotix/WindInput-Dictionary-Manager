@@ -23,6 +23,7 @@ public sealed class Backup
     public string id {get;set;}="";
     public string title {get;set;}="";
     public SubBackup? library {get;set;}
+    public string? noteHash {get;set;}
     public List<BackupFile> files {get;set;}=new();
 }
 
@@ -78,10 +79,11 @@ public sealed partial class Storage
         if(!LocalFolder(file,root)||Redirected(file))throw new IOException("备份文件包含重定向，已停止恢复。");
         return File.ReadAllBytes(file);
     }
-    private List<Alteration> Restore(Catalog catalog,string id,out SubBackup? previous)
+    private List<Alteration> Restore(Catalog catalog,string id,out SubBackup? previous,out NoteDelta[] notes)
     {
         var backup=History().SingleOrDefault(b=>b.id==id) ?? throw new InvalidDataException("找不到所选备份。");
         previous=backup.library;
+        notes=ReadNoteBackup(backup);
         if(previous!=null)return RestoreSub(catalog,backup,previous);
         var plan=new List<Alteration>();
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -129,7 +131,7 @@ public sealed partial class Storage
         }
         if (!File.ReadAllBytes(path).SequenceEqual(content)) throw new IOException("文件写入校验失败。");
     }
-    private void BackupAll(List<Alteration> changes,string description,SubBackup? operation)
+    private void BackupAll(List<Alteration> changes,string description,SubBackup? operation,List<NoteDelta> notes)
     {
         CheckBackupRoot();
         var now=DateTime.Now;
@@ -143,6 +145,11 @@ public sealed partial class Storage
         {
             if(change.Before!=null)WriteNew(Path.Combine(dir,backup.files.Count+".bak"),change.Before);
             backup.files.Add(new BackupFile{path=change.Book.PathName,before=Hash(change.Before),after=Hash(change.After),systemHash=change.Book.Pair?.BuiltInHash??""});
+        }
+        if(notes.Count>0){
+            var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(notes);
+            WriteNew(Path.Combine(dir,"notes.bak"),bytes);
+            backup.noteHash=Hash(bytes);
         }
         WriteNew(Path.Combine(dir,"backup.json"),Encoding.UTF8.GetBytes(json.Serialize(backup)));
     }
@@ -206,7 +213,7 @@ public sealed partial class Storage
     }
     private void CheckLocation(Book book)
     {
-        var boundary=book.origin=="bookLayout"?Path.GetDirectoryName(SettingsFile)!:userRoot;
+        var boundary=book.origin is "bookLayout" or "entryNotes"?Path.GetDirectoryName(SettingsFile)!:userRoot;
         if(!LocalFolder(book.PathName,boundary))throw new IOException("文件不在原目录或目录含重定向，已停止写入。");
     }
     internal void Commit(IEnumerable<Alteration> changes)
@@ -262,10 +269,11 @@ public sealed partial class Storage
             bool ordinary=c.action is "createBook" or "renameBook" or "deleteBook" or "bookSettings";
             bool records=c.action is "addAdjustment" or "editAdjustment" or "deleteRecords" or "clearRecords" or "editRecords" or "importRecords";
             SubBackup? operation=null,previous=null;
+            var restoredNotes=Array.Empty<NoteDelta>();
             if(catalog.PhraseFolder!="" && manage)Catalog.CheckPhraseFolder(catalog.PhraseFolder);
             List<Alteration> plan;
             if(c.action=="useBuiltIn")plan=new(){new(catalog.OverrideTarget(c.target),null)};
-            else if(c.action=="restore")plan=Restore(catalog,c.backup,out previous);
+            else if(c.action=="restore")plan=Restore(catalog,c.backup,out previous,out restoredNotes);
             else if(ordinary)plan=catalog.ManageSub(c,out operation);
             else if(manage)plan=catalog.Manage(c);
             else if(records){
@@ -334,19 +342,20 @@ public sealed partial class Storage
                 else if(systemFile==null&&plan.Any(a=>a.Structure))Directory.CreateDirectory(catalog.PhraseFolder);
                 if(plan.Any(a=>a.Book.isPhrase))Catalog.CheckPhraseFolder(catalog.PhraseFolder);
                 foreach(var a in plan) Verify(a.Book.PathName,a.DiskBefore);
-                BackupAll(plan,description,operation);
-                if(operation!=null){
-                    catalog.CheckSubFolder();
-                    catalog.Registry.Verify();
-                    if(operation.from==operation.to)catalog.SubFile(operation.from,true);
+                void VerifyCommit(){
+                    if(operation!=null){
+                        catalog.CheckSubFolder();
+                        catalog.Registry.Verify();
+                        if(operation.from==operation.to)catalog.SubFile(operation.from,true);
+                    }
+                    if(systemFile!=null){
+                        catalog.CheckOverridePath(systemFile.Pair!);
+                        systemFile.Pair!.Verify();
+                    }
+                    foreach(var a in plan)if(a.Book.canManageTemp)Catalog.CheckTempFile(a.Book);
+                    foreach(var a in plan)if(a.Book.canManageRecords)Catalog.CheckRecordFile(a.Book);
                 }
-                if(systemFile!=null){
-                    catalog.CheckOverridePath(systemFile.Pair!);
-                    systemFile.Pair!.Verify();
-                }
-                foreach(var a in plan)if(a.Book.canManageTemp)Catalog.CheckTempFile(a.Book);
-                foreach(var a in plan)if(a.Book.canManageRecords)Catalog.CheckRecordFile(a.Book);
-                Commit(plan);
+                CommitWithNotes(catalog,c,plan,description,operation,restoredNotes,VerifyCommit);
                 saved=true;
             }
             catch(Exception ex) { error=ex; }

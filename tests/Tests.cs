@@ -281,6 +281,7 @@ static partial class Tests
             EncodingTests(Path.Combine(root,"编码测试"));
             ExtensionCopies(Path.Combine(root,"扩展副本"));
             OverrideTests(Path.Combine(root,"覆盖恢复"));
+            NoteTests(Path.Combine(root,"条目备注"));
             DomainIsolation(Path.Combine(root,"词库方案"));
             DiscoverTables(Path.Combine(root,"自动识别"));
             var demo=Path.Combine(root,"关系测试");

@@ -18,7 +18,7 @@ public sealed partial class DictionaryWorkspace
         public void Validate()
         {
             if(mode is not ("mb" or "records" or "forever")||limit<1||cache<1||cache>2047)
-                throw new InvalidDataException("请输入有效的备份上限和 1 至 2047 MB 的缓存上限。");
+                throw new InvalidDataException("请输入有效的备份上限和 1 至 2047 MiB 的缓存上限。");
         }
     }
     // 升级时，未明确设置上限的用户若已有超额备份，先保留原件，待本人选择。

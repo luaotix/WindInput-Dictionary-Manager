@@ -55,6 +55,10 @@ public sealed partial class Storage
             if(!ValidDigest(entry.before)||!ValidDigest(entry.after)||entry.before=="-"&&entry.after=="-")return null;
             if(entry.before!="-")files.Add(i+".bak");
         }
+        if(backup.noteHash!=null){
+            if(backup.noteHash.Length!=64||!ValidDigest(backup.noteHash))return null;
+            files.Add("notes.bak");
+        }
         files.Add("backup.json");
         var actual=Directory.GetFileSystemEntries(dir);
         if(actual.Length!=files.Count||!new HashSet<string>(actual.Select(Path.GetFileName),StringComparer.Ordinal).SetEquals(files))return null;
@@ -63,6 +67,7 @@ public sealed partial class Storage
         foreach(string file in files){
             var info=new FileInfo(Path.Combine(dir,file));
             if(!info.Exists||(info.Attributes&(FileAttributes.ReparsePoint|FileAttributes.ReadOnly|FileAttributes.Directory))!=0)return null;
+            if(file=="notes.bak"&&Hash(File.ReadAllBytes(info.FullName))!=backup.noteHash)return null;
             bytes+=info.Length;
             stamps.Add(info.Length+"-"+info.LastWriteTimeUtc.Ticks);
         }

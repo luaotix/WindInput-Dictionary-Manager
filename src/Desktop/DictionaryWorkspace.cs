@@ -40,6 +40,7 @@ public sealed partial class DictionaryWorkspace : IDisposable
     private const string Origin="wdm-local://app", PageUrl=Origin+"/index.html";
     private readonly JavaScriptSerializer json = new() { MaxJsonLength = 16*1024*1024 };
     private int revision;
+    private EntryNotes entryNotes=EntryNotes.Empty;
     private CodeNotices codeNotices=CodeNotices.Empty;
     private Storage storage=null!;
     private Pronunciation pronunciation=null!;
@@ -332,6 +333,8 @@ public sealed partial class DictionaryWorkspace : IDisposable
     {
         public string op {get;set;}="";
         public string scope {get;set;}="all";
+        public string previousNote {get;set;}="";
+        public string note {get;set;}="";
         public string query {get;set;}="";
         public string theme {get;set;}="";
         public bool includeSaved {get;set;}
@@ -392,6 +395,11 @@ public sealed partial class DictionaryWorkspace : IDisposable
     {
         currentOptions=options??storage.ReadBookOptions();
         if(options==null)next.Configure(currentOptions);
+        try{entryNotes=storage.ReadNotes(next);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException){
+            entryNotes=EntryNotes.Empty;
+            next.Warnings.Add("无法读取词条备注。"+ex.Message);
+        }
         try{codeNotices=storage.ReadCodeNotices();}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException){
             codeNotices=CodeNotices.Empty;
@@ -630,6 +638,13 @@ public sealed partial class DictionaryWorkspace : IDisposable
                         PostJson(new {message.id,data=catalog.InspectCode(r.book,r.query)});
                     }catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
                     break;
+                case "saveNote":
+                    try{
+                        if(loading||saving||catalog==null||r.revision!=revision)throw new InvalidOperationException("词库已变化，请重新选择。");
+                        entryNotes=storage.SaveNote(catalog,r.rows.Single(),r.previousNote,r.note);
+                        PostJson(new {message.id,data=true});
+                    }catch(Exception ex){PostJson(new {message.id,error=ex.Message});}
+                    break;
                 case "ignoreCode":
                     try{
                         if(loading||saving||catalog==null||r.revision!=revision)throw new InvalidOperationException("词库已变化，请重新选择。");
@@ -668,12 +683,13 @@ public sealed partial class DictionaryWorkspace : IDisposable
                                 filter=relations.Filter(r.peer,r.filter);
                             }
                             bool range=r.op=="selectRange";
+                            var notes=same?null:entryNotes;
                             var notices=r.op=="search"||range?codeNotices:null;
                             var page=await Task.Run(()=>snapshot.Search(same ? (r.phrases?"phrase":"all") : r.scope,r.query,same || r.exact,r.page,source.Token,
                                 same,r.op=="selectMatches",same?null:r.include,filter,same||r.op=="selectMatches"?"":r.sort,r.descending,
                                 range?r.from:-1,range?r.to:-1,r.maxUses,r.minIdle,
                                 r.op=="search"&&r.marker!=null?snapshot.Locate(r.marker.book,r.marker.line,r.marker.mark,source.Token):null,
-                                notices));
+                                notices,notes));
                             if(source.IsCancellationRequested||snapshot!=catalog)return;
                             if(selecting){
                                 // 后续行只传移动所需的异常标记，避免展开整批字符详情。
@@ -687,7 +703,7 @@ public sealed partial class DictionaryWorkspace : IDisposable
                                 }).ToArray(),source.Token);
                                 if(source.IsCancellationRequested||snapshot!=catalog)return;
                                 PostJson(new {r.op,r.ticket,result=new {page.total,rows,rest}});
-                            }else PostJson(new {r.op,r.ticket,result=page,marks=r.op=="search"?page.rows.Select(Catalog.Fingerprint).ToArray():null});
+                            }else PostJson(new {r.op,r.ticket,result=page,notes=r.op=="search"?notes?.ForPage(page):null,marks=r.op=="search"?page.rows.Select(Catalog.Fingerprint).ToArray():null});
                         }
                         catch(Exception ex) when(selecting&&ex is not OperationCanceledException){
                             PostJson(new {r.op,r.ticket,selectionError="未能选择词条。"+ex.GetBaseException().Message});

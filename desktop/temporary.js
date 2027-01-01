@@ -49,7 +49,7 @@ function setupRecordEditor(action,rows,options){
       if(rows.length>100)note('仅展示前 100 条。');
     }
     buildChange=()=>({...base,action:clear?'clearRecords':'deleteRecords'});
-    $('abandon').focus();
+    $('cancel').focus();
   }else if(options?.op){
     const importing=options.op==='importRecords';
     title.textContent=importing?'导入'+b.name:'编辑'+b.name+'文件';

@@ -13,9 +13,6 @@
 #fields .tplLine button,.tplLine button{min-height:28px;padding:2px 4px;font-size:var(--type-control)}
 #fields .tplRaw label,#templateDetail .tplLine label{margin-right:auto;font-weight:var(--weight-emphasis)}
 #fields .tplHint:not(:empty){color:var(--muted);font-size:var(--type-meta);line-height:1.55;margin-top:6px;overflow-wrap:anywhere}
-#editor:has(#saveNext:not([hidden])) .buttons{flex-wrap:wrap;gap:4px}
-#editor:has(#saveNext:not([hidden])) .buttons button{padding-inline:8px;font-size:var(--type-control)}
-#editor:has(#saveNext:not([hidden])) #abandon{margin-right:auto}
 #libraryTools{flex-wrap:wrap}
 #templates{container-type:inline-size}
 #templateCatalog{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
@@ -132,7 +129,6 @@
   #fields .tplSelectRow{margin-top:5px}
   #fields:has(#templateSelect) .tplLine{margin-block:5px 2px}
   #fields .tplRaw textarea{min-height:4.2rem}
-  #editor:has(#templateSelect) .buttons{margin-top:5px;padding-top:6px}
   #editor:has(#templateSelect) h2{font-size:1.15rem}
 }
 @media(max-height:710px){

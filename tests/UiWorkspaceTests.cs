@@ -12,6 +12,134 @@ using Wdm.Desktop;
 
 partial class MainWindow
 {
+    private async Task TestEditorActions()
+    {
+        var folder=Directory.CreateDirectory(Path.Combine(profile,"editor-actions")).FullName;
+        using var shell=new Form{ShowInTaskbar=false,Opacity=0,ClientSize=new System.Drawing.Size(2180,1460)};
+        using var app=new DictionaryWorkspace(home,folder){LaunchDomain="pinyin",LaunchScope="phraseUsers"};
+        shell.Controls.Add(app.View);
+        shell.Show();
+        await app.InitializeAsync("green");
+        Task<string> Run(string js)=>app.View.ExecuteScriptAsync(js);
+        async Task Expect(string condition){
+            for(int i=0;i<100;i++){
+                await Task.Delay(50);
+                if(app.Ready&&await Run("!!("+condition+")")=="true")return;
+            }
+            throw new Exception("编辑操作 "+condition+" "+await Run("[scope,editing,actionOpen,document.activeElement.id,$('detail').hidden,$('single').innerText,$('editor').innerText.slice(0,160),$('warning').textContent]"));
+        }
+        async Task Shot(string name){
+            if(!UiTestRun.Capture)return;
+            await Task.Delay(180);
+            using var output=File.Create(Path.Combine(home,"actions-"+name+".png"));
+            await app.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
+        }
+        await Expect("revision&&!loading&&!$('results').inert&&currentRows[0]?.code==='wind'");
+        File.WriteAllText(app.RootsFile,app.TestUser+Environment.NewLine+app.TestUser);
+        File.WriteAllText(Path.Combine(app.TestUser,"data/phrases/常用回复.phrases.dict.yaml"),"---\ncolumns: [code,text,weight,position,enabled]\nwind: {kind: phrase_lib, escape: true}\n...\n");
+        await Run("$('refresh').click()");
+        await Expect("!loading&&!$('results').inert&&books.some(b=>b.origin==='phraseLib')&&currentRows[0]?.code==='wind'");
+        await Run("""
+          const framed=el=>getComputedStyle(el).borderStyle==='solid',
+            fits=el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+1,
+            topActions=()=>{
+              const rect=id=>$(id).getBoundingClientRect();
+              return ['editor','apply','cancel'].every(id=>fits($(id)))&&rect('cancel').right<rect('apply').left&&
+                rect('apply').bottom<=rect('fields').top&&rect('editor').right-rect('apply').right<24;
+            };
+          $('results').querySelector('input').click()
+          """);
+        await Expect("!$('weights')&&$('move').innerText==='移动'&&['remove','move'].every(id=>framed($(id)))");
+        await Shot("batch");
+        await Run("$('move').click()");
+        await Expect("actionOpen==='move'&&topActions()&&!$('apply').disabled");
+        await Shot("move");
+        await Run("$('cancel').click()");
+        await Expect("selection.size===1&&!editing");
+        await Run("$('unselect').click();$('results').querySelector('button').click()");
+        await Expect("['edit','supplement','move','delete'].every(op=>framed($('single-'+op))&&fits($('single-'+op)))");
+        await Shot("single");
+        foreach(var op in new[]{"edit","supplement","move","delete"}){
+            await Run($"$('single-{op}').click()");
+            await Expect($"actionOpen==='{op}'&&topActions()");
+            if(op=="delete")await Expect("document.activeElement===$('cancel')&&$('apply').classList.contains('danger')");
+            await Run("$('fields').scrollTop=9999");
+            await Expect("topActions()");
+            await Run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+            await Expect($"!editing&&!$('detail').hidden&&document.activeElement===$('single-{op}')");
+        }
+        shell.ClientSize=new System.Drawing.Size(1780,1220);
+        await Run("applyUiTheme('nord-dark');document.documentElement.style.fontSize='20px';$('single-delete').click()");
+        await Task.Delay(200);
+        await Expect("topActions()&&$('fields').clientHeight>50");
+        await Shot("delete");
+    }
+
+    private async Task TestEntryNotes()
+    {
+        var folder=Directory.CreateDirectory(Path.Combine(profile,"note-test")).FullName;
+        var file=Path.Combine(folder,"notes.json");
+        using var shell=new Form{ShowInTaskbar=false,Opacity=0,ClientSize=new System.Drawing.Size(2170,1390)};
+        using var app=new DictionaryWorkspace(home,folder){LaunchDomain="pinyin",LaunchScope="phraseUsers"};
+        shell.Controls.Add(app.View);
+        shell.Show();
+        await app.InitializeAsync("nord");
+        Task<string> Run(string js)=>app.View.ExecuteScriptAsync(js);
+        async Task Expect(string condition){
+            for(int i=0;i<120;i++){
+                await Task.Delay(50);
+                if(app.Ready&&await Run("!!("+condition+")")=="true")return;
+            }
+            throw new Exception("备注 "+condition+" "+await Run("[scope,editing,saving,loading,currentRows[0]?.code,$('detail').hidden,$('failure').textContent,$('warning').textContent,$('editor').innerText.slice(0,300),$('count').textContent]"));
+        }
+        async Task Shot(string name){
+            if(!UiTestRun.Capture)return;
+            await Task.Delay(200);
+            using var output=File.Create(Path.Combine(home,"note-"+name+".png"));
+            await app.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
+        }
+        await Expect("revision&&!loading&&!$('results').inert&&currentRows[0]?.code==='wind'");
+        await Run("""
+          const noteRow=i=>$('results').children[i],noteButton=i=>noteRow(i).querySelector('.columns'),
+            noteKey=(key,ctrlKey=false)=>document.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey,bubbles:true})),
+            fillNote=text=>{$('noteText').value=text;$('noteText').dispatchEvent(new Event('input'))},
+            noteLine=()=>noteRow(0).querySelector('.entryNote'),fitsNote=()=>noteLine().scrollWidth<=noteLine().clientWidth+1&&noteLine().scrollHeight<=noteLine().clientHeight+1,
+            noteBody='开场问候，输入编码后选择这条短语。';
+          noteButton(0).click();$('editNote').click();fillNote('取消测试')
+          """);
+        await Expect("dirtyEditor()&&document.activeElement===$('noteText')");
+        await Run("noteKey('Escape')");
+        await Expect("!editing&&!$('detail').hidden&&!noteLine()");
+        if(File.Exists(file))throw new Exception("取消不应写入备注");
+        await Run("$('editNote').click();fillNote(noteBody);noteKey('s',true)");
+        await Expect("!editing&&!$('results').inert&&noteLine()?.textContent===noteBody&&!$('detail').hidden&&noteRow(0).offsetHeight>noteRow(1).offsetHeight&&!('note' in currentRows[1])&&fitsNote()");
+        if(!File.Exists(file))throw new Exception("没有保存备注");
+        await Shot("nord");
+        await Run("applyUiTheme('nord-dark');$('editNote').click();fillNote(noteBody+'\\n'+ '长备注自动换行'.repeat(8))");
+        await Shot("edit");
+        await Run("$('apply').click()");
+        await Expect("!editing&&!$('results').inert&&noteLine().textContent.includes('长备注')&&fitsNote()");
+        await Run("applyUiTheme('green');document.documentElement.style.fontSize='20px';$('wrapText').click()");
+        shell.ClientSize=new System.Drawing.Size(1760,1200);
+        await Task.Delay(250);
+        await Expect("fitsNote()&&noteRow(0).offsetHeight>noteRow(1).offsetHeight");
+        await Shot("green");
+        await Run("$('query').value='开场问候';search()");
+        await Expect("!$('results').inert&&currentRows.length===1&&noteLine()");
+        await Run("noteButton(0).click();$('editNote').click();fillNote('  ')");
+        await Expect("$('apply').textContent==='删除备注'");
+        await Run("$('apply').click()");
+        await Expect("!editing&&!$('results').inert&&!currentRows.length");
+        if(File.Exists(file))throw new Exception("清空最后一条备注后文件没有移除");
+        File.WriteAllText(app.RootsFile,app.TestUser+Environment.NewLine+app.TestUser);
+        await Run("$('query').value='星河';choose('all')");
+        await Expect("!$('results').inert&&currentRows.length>=2&&currentRows.some(r=>rowBook(r).isSystem)");
+        await Run("noteButton(currentRows.findIndex(r=>rowBook(r).isSystem)).click();$('editNote').click();fillNote('仅系统来源');$('apply').click()");
+        await Expect("!editing&&!$('results').inert&&currentRows.filter(r=>r.note).length===1");
+        await Run("const oldNoteRevision=revision;$('refresh').click()");
+        await Expect("revision>oldNoteRevision&&!loading&&!$('results').inert&&currentRows.some(r=>rowBook(r).isSystem&&r.note==='仅系统来源')&&!currentRows.some(r=>!rowBook(r).isSystem&&r.note)");
+    }
+
     private async Task TestCodeInspection()
     {
         var folder=Directory.CreateDirectory(Path.Combine(profile,"code-checks")).FullName;
@@ -73,9 +201,11 @@ partial class MainWindow
         await Shot("code-pinned");
         await Run("$('repairCode').click()");
         await Expect("editing&&$('editCode').value==='srsm'&&dirtyEditor()&&$('phrasePosition').value==='1'");
-        await Run("$('abandon').click();viewWord('全角字母');$('repairCode').click()");
+        await Run("$('cancel').click();viewWord('全角字母');$('single-edit').click();$('cancel').click()");
+        await Expect("!$('detail').hidden&&$('codeReason').textContent.includes('全角字母')&&document.activeElement===$('single-edit')");
+        await Run("$('repairCode').click()");
         await Expect("editing&&$('editCode').value==='ａｂ'&&$('editCode').selectionEnd===1");
-        await Run("$('abandon').click()");
+        await Run("$('cancel').click()");
         await Run("$('results').querySelector('button').click()");
         await Expect("$('codeDetails').innerText.includes('第 1 个字符')&&!!$('single-edit')");
         await Shot("code-invisible");
@@ -89,7 +219,7 @@ partial class MainWindow
         shell.ClientSize=new System.Drawing.Size(795*dpi/96,550*dpi/96);
         await Run("settingsData.font.size=19;applyFonts()");
         await Shot("code-small");
-        await Run("$('abandon').click();findWord('为什么')");
+        await Run("$('cancel').click();findWord('为什么')");
         await Expect("!$('results').inert&&$('codeNotice').hidden&&currentRows.length===1");
         await Run("findWord('末尾空格')");
         await Expect("!$('results').inert&&!$('codeNotice').hidden&&currentRows.length===1");
@@ -109,14 +239,14 @@ partial class MainWindow
         await Expect("buildChange().rows.filter(r=>r.correction).length===4&&buildChange().rows.some(r=>r.correction==='tail')");
         await Run("document.querySelector('.moveChecks input').click()");
         await Expect("buildChange().rows.some(r=>r.correction==='zw')");
-        await Run("$('abandon').click();$('unselect').click();settingsData.font.size=14;applyFonts()");
+        await Run("$('cancel').click();$('unselect').click();settingsData.font.size=14;applyFonts()");
         if(File.ReadAllText(main)!=sample)throw new Exception("取消修改了短语原件");
         shell.ClientSize=new System.Drawing.Size(1340*dpi/96,900*dpi/96);
         if(!await app.TrySetUiThemeAsync("nord"))throw new Exception("编码检查浅色配色");
         await Run("['算什么','为什么','看什么'].forEach(w=>item(w).querySelector('input').click());$('move').click();selectTarget()");
         await Expect("editing&&$('apply').textContent==='修正后移动'&&buildChange().rows.filter(r=>r.correction).length===2");
         await Shot("code-move");
-        await Run("$('abandon').click()");
+        await Run("$('cancel').click()");
         if(!await app.TrySetUiThemeAsync("nord-dark"))throw new Exception("编码检查深色配色");
         await Run("$('unselect').click()");
         await Shot("code-pinned-dark");
@@ -247,7 +377,7 @@ partial class MainWindow
         await Expect("!$('single-edit')&&$('single-delete').innerText==='删除词频'");
         await Shot("records-freq");
         await Run("$('allRows').click();$('remove').click()");
-        await Expect("editing&&buildChange().rows.length===2&&$('weights').hidden&&$('move').hidden");
+        await Expect("editing&&buildChange().rows.length===2&&!$('weights')&&$('move').hidden");
         await Run("$('apply').click()");
         await Expect("!editing&&!$('results').inert&&!currentRows.length&&$('clearRecords').disabled");
         await Run("$('history').click()");

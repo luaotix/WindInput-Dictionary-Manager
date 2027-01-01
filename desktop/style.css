@@ -67,8 +67,11 @@ h1{font-size:var(--type-heading)}
 #results button{font-weight:var(--weight-body);width:100%;border-radius:0;border-bottom:1px solid var(--divider);color:var(--text)}
 #results button.selected{background:var(--pale);box-shadow:inset 3px 0 var(--accent)}
 #results [data-col=word]{font-weight:var(--weight-name);color:var(--ink)}
-#results.wrapText .columns{height:auto;min-height:var(--row);align-items:start;padding-block:max(0px,(var(--row) - 1lh - 1px)/2)}
-#results.wrapText .rowWrap :is(input,.phrasePower){top:calc(var(--row)/2)}
+#results .columns:has(.entryNote),#results.wrapText .columns{height:auto;min-height:var(--row);align-items:start;padding-block:max(0px,(var(--row) - 1lh - 1px)/2)}
+#results .columns:has(.entryNote){row-gap:3px}
+#results .entryNote{grid-column:1/-1;min-width:0;color:var(--muted);font-size:var(--type-meta);font-weight:var(--weight-body);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+#results .entryNote::before{content:"备注";margin-right:.65em;font-weight:var(--weight-emphasis)}
+#results .rowWrap:has(.entryNote) :is(input,.phrasePower),#results.wrapText .rowWrap :is(input,.phrasePower){top:calc(var(--row)/2)}
 #results.wrapText [data-col=word]{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
 #results [data-col=book]{font-size:var(--type-control);color:var(--muted)}
 #results [data-col=code]{user-select:text}
@@ -76,7 +79,7 @@ h1{font-size:var(--type-heading)}
 .source b{overflow:hidden;text-overflow:ellipsis;font-weight:var(--weight-body)}
 .system{background:var(--mark-teal)}.ext{background:var(--mark-purple)}.temp{background:var(--mark-orange)}.off{background:none;border:1px solid var(--muted)}
 .empty{color:var(--muted);padding:50px 12px;text-align:center}
-footer button,#dismiss,#cancel,#clear{min-width:34px;min-height:34px;padding:6px}
+footer button,#dismiss,#clear{min-width:34px;min-height:34px;padding:6px}
 footer{padding:6px 12px 6px 17px;border-top:1px solid var(--line);gap:4px 1rem;font-variant-numeric:tabular-nums}
 #range{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .wrapOption,.pagination{display:flex;align-items:center;gap:5px}

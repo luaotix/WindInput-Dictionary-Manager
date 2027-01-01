@@ -89,7 +89,7 @@ function columnPlan(view,row,keys,factors){
 }
 function applyColumnPlan(style,{sizes,inset,status,left,gap}){
   const columns=sizes.map(px=>px+'px').join(' ');
-  const point=style===$('tablebox').style&&$('wrapText').checked&&!$('results').inert&&
+  const point=style===$('tablebox').style&&variableRows()&&!$('results').inert&&
     style.getPropertyValue('--columns')!==columns?resultAnchor():null;
   style.setProperty('--columns',columns);
   style.setProperty('--table-width',(inset+sizes.reduce((a,b)=>a+b,0))+'px');
@@ -104,6 +104,9 @@ function sizeColumns(factors=columnWidths(prefs[widthsKey()])){
   applyColumnPlan($('tablebox').style,plan);
   return plan;
 }
+function variableRows(){
+  return $('wrapText').checked||!!$('results').querySelector('.entryNote');
+}
 function layoutColumns(phrases=$('tablebox').classList.contains('phraseTable')){
   columnDrag?.cancel();
   showWrapping();
@@ -117,7 +120,8 @@ function layoutColumns(phrases=$('tablebox').classList.contains('phraseTable')){
     // 保留勾选、详情与滚动位置。切换列表类型时查询会替换所有行。
     if(!changedMode)for(const row of $('results').querySelectorAll('.columns')){
       const cells=Object.fromEntries([...row.children].map(el=>[el.dataset.col,el]));
-      for(const key of next)row.append(cells[key]);
+      const note=row.querySelector('.entryNote');
+      for(const key of next)row.insertBefore(cells[key],note);
     }
   }
   if(changedMode)$('results').scrollLeft=0;

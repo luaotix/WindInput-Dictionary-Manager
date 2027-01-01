@@ -280,6 +280,15 @@ public sealed partial class Catalog
         }
     }
 
+    internal static List<Entry> RestoredEntries(Alteration file)
+    {
+        var b=file.Book;
+        var sample=new Book(-1,b.name,b.group,b.PathName,null){domain=b.domain,Definition=b.Definition,origin=b.origin};
+        if(b.isPhrase)ReadPhraseRows(sample,file.After!,b.origin=="phraseLib");
+        else Read(new MemoryStream(file.After!,false),sample);
+        return sample.Entries;
+    }
+
     private static int Read(Stream stream, Book book)
     {
         // 允许 UTF-8 文件头，但不能因发现其他编码的 BOM 就切换解码器。
@@ -400,7 +409,7 @@ public sealed partial class Catalog
     public CodeInspection? InspectCode(int book,string code)=>CodeInspection.Scan(Source(book),code);
 
     public Page Search(string scope, string query, bool exact, int page, CancellationToken token = default, bool wordOnly = false, bool allEditable = false,
-        int[]? include=null, Func<Entry,bool>? filter=null, string sort="", bool descending=false, int from=-1, int to=-1,int? maxUses=null,int? minIdle=null,Entry? focus=null,CodeNotices? notices=null)
+        int[]? include=null, Func<Entry,bool>? filter=null, string sort="", bool descending=false, int from=-1, int to=-1,int? maxUses=null,int? minIdle=null,Entry? focus=null,CodeNotices? notices=null,EntryNotes? notes=null)
     {
         bool records=scope is "freq" or "shadow";
         bool tempScope=scope=="temp" || Books.Any(b=>b.group=="temp"&&scope==b.id.ToString());
@@ -418,7 +427,10 @@ public sealed partial class Catalog
             if(q.Length==0)return true;
             bool word=exact?string.Equals(e.word,q,Scheme=="english"&&!e.Source.isPhrase?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal)
                 :e.word.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;
-            return word||!wordOnly&&(exact?string.Equals(e.Key,key,StringComparison.OrdinalIgnoreCase):e.Key.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0);
+            if(word||wordOnly)return word;
+            if(exact?string.Equals(e.Key,key,StringComparison.OrdinalIgnoreCase):e.Key.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0)return true;
+            var note=notes?.Find(e);
+            return note!=null&&(exact?note.Equals(q,StringComparison.OrdinalIgnoreCase):note.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0);
         }
         bool range=from>=0 && to>=from;
         int skip = range?from:result.page * Page.Size;
@@ -443,7 +455,7 @@ public sealed partial class Catalog
             for(int i=skip;i<rows.Count && (range?i<=to:i-skip<limit);i++)Take(rows[i],i);
         }
         var previous=lastSort;
-        if(cacheKey!=null && previous?.Key==cacheKey && previous.Notices==notices){
+        if(cacheKey!=null && previous?.Key==cacheKey && previous.Notices==notices && previous.Notes==notes){
             result.sourceIds.AddRange(previous.Sources);
             result.pinned=previous.Pinned;
             if(result.pinned>0)result.notice=previous.Rows[0];
@@ -508,7 +520,7 @@ public sealed partial class Catalog
         {
             Order(ordered,sort,descending,token);
             if(pins.Count!=0)ordered.InsertRange(0,pins);
-            if(cacheKey!=null)lastSort=new SortedResult(cacheKey,ordered,result.sourceIds.ToArray(),notices,pins.Count);
+            if(cacheKey!=null)lastSort=new SortedResult(cacheKey,ordered,result.sourceIds.ToArray(),notices,notes,pins.Count);
             Window(ordered);
         }
         else if(!range){
@@ -516,7 +528,7 @@ public sealed partial class Catalog
             // 顺序浏览不建立全库索引。仅当定位到另一页或页数减少时重新取页。
             int target=result.located>=0?result.located/Page.Size:Math.Max(0,(matched-1)/Page.Size);
             if(!allEditable&&(result.located>=0?result.page!=target:result.page>target)){
-                var adjusted=Search(scope,query,exact,target,token,wordOnly,include:include,filter:filter,notices:notices);
+                var adjusted=Search(scope,query,exact,target,token,wordOnly,include:include,filter:filter,notices:notices,notes:notes);
                 adjusted.located=result.located;
                 return adjusted;
             }

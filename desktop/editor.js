@@ -1,14 +1,14 @@
 const selection=new Map();
 const keyOf=r=>r.book+':'+r.line;
 let editing=false,saving=false,revision=0,currentRows=[],buildChange,actionOpen='';
-let initialFields={},previewSequence=0;
+let initialFields={},previewSequence=0,detailOpener=null;
 function editorValues(){
   const form=addition?.quick?$('quick'):$('fields');
   return Object.fromEntries([...form.querySelectorAll('input[id],textarea[id],select[id]')].map(el=>[el.id,el.value]));
 }
 const editorFailure=()=>$(addition?.quick?'quickFailure':'failure');
 function dirtyEditor(){
-  return editing&&['add','supplement','edit','weight','move'].includes(actionOpen)&&
+  return editing&&['add','supplement','edit','move','note'].includes(actionOpen)&&
     JSON.stringify(editorValues())!==JSON.stringify(initialFields);
 }
 $('editStay').onclick=()=>$('editExit').close();
@@ -45,10 +45,9 @@ function updateSelection(){
   $('allRows').indeterminate=count>0&&count<inputs.length;
   $('batch').hidden=!selection.size||editing;
   const rows=[...selection.values()],mixed=mixedRows(rows);
-  $('weights').hidden=tempMode()||recordMode()||mixed;
   $('remove').textContent=scope==='shadow'?'撤销调整':scope==='freq'?'删除词频':'删除';
   $('remove').hidden=mixed;
-  $('move').textContent=tempMode()?'转移到……':phraseRows(rows)?'移动短语到……':'移动到';
+  $('move').textContent=tempMode()?'转移':'移动';
   $('move').hidden=mixed||recordMode();
   $('selectedCount').textContent='已选 '+number(selection.size)+' 条'+(selection.size>count?'（含其他页或范围）':'')+
     (mixed?'，请将普通词条和短语分开操作':'');
@@ -69,7 +68,6 @@ $('selectMatches').onclick=()=>{
   $('selectMatches').disabled=true;
   post('selectMatches',{ticket,revision,scope,query:$('query').value,exact,...searchScope()});
 };
-$('weights').onclick=()=>openEditor('weight',[...selection.values()]);
 $('move').onclick=()=>openEditor('move',[...selection.values()]);
 $('remove').onclick=()=>openEditor('delete',[...selection.values()]);
 $('add').onclick=()=>openEditor('add',[]);
@@ -107,14 +105,14 @@ function singleActions(row,b){
     return;
   }
   const actions=b.group==='freq'?[['delete','删除词频']]:b.group==='shadow'?[['edit','编辑'],['delete','撤销调整']]:
-    b.canManageTemp?[['move','转移到……'],['delete','删除']]:[['edit','编辑'],['supplement','补充编码'],['move','移动'],['delete','删除']];
+    b.canManageTemp?[['move','转移'],['delete','删除']]:[['edit','编辑'],['supplement','补充编码'],['move','移动'],['delete','删除']];
   for(const [op,title] of actions){
     if(op==='supplement'&&row.phrase?.overrides)continue;
     if(b.isPhrase&&op==='move'&&(fixedPhrase(row)||!books.some(x=>x.isPhrase&&x.editable&&x.id!==row.book)))continue;
-    const el=node('button',title,op==='delete'?'danger':'wt-btn control');
+    const el=node('button',title,op==='delete'?'wt-btn control deleteAction':'wt-btn control');
     el.id='single-'+op;
     if(op==='edit'&&b.group==='shadow')el.dataset.keyLabel='编辑候选调整';
-    el.onclick=()=>openEditor(op,[row]);
+    el.onclick=()=>openEditor(op,[row],null,null,el);
     bar.append(el);
     if(op==='edit')updateKeyHint('edit');
   }
@@ -129,6 +127,8 @@ function lock(open,quick=false){
 }
 function cancelEditor(){
   if(saving)return;
+  const opener=detailOpener;
+  detailOpener=null;
   Templates.resetEditor();
   previewSequence++;
   historyTicket++;
@@ -138,15 +138,20 @@ function cancelEditor(){
   resetAddition();
   readings.delete('editCode');
   lock(false);
-  if(!$('results').inert)showCodeNotice();
   $('fields').replaceChildren();
   $('failure').textContent='';
-  $('query').focus();
+  if(opener?.isConnected&&$('results').querySelector('.selected')){
+    $('detail').hidden=false;
+    opener.focus({preventScroll:true});
+  }else{
+    if(!$('results').inert)showCodeNotice();
+    $('query').focus();
+  }
   schedulePhraseRefresh();
 }
-$('cancel').onclick=$('abandon').onclick=cancelEditor;
+$('cancel').onclick=cancelEditor;
 function field(id,title,value,options){
-  const caption=node('label',title),el=node(options?'select':id==='phraseText'||id==='adjustWord'&&/[\r\n]/.test(value)?'textarea':'input');
+  const caption=node('label',title),el=node(options?'select':id==='noteText'||id==='phraseText'||id==='adjustWord'&&/[\r\n]/.test(value)?'textarea':'input');
   caption.htmlFor=el.id=id;
   el.className='wt-input';
   if(options)for(const [key,label] of options)el.add(new Option(label,key));
@@ -187,7 +192,7 @@ function describe(rows){
   for(const r of rows) groups.set(r.book,(groups.get(r.book)||0)+1);
   $('fields').append(node('p','共 '+number(rows.length)+' 条 · '+[...groups].map(([id,n])=>books[id].name+' '+n+' 条').join('、')));
 }
-async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
+async function openEditor(action,rows,recordOptions=null,phraseOptions=null,opener=null){
   if(loading||editing)return;
   if(mixedRows(rows))return warn('请将普通词条和短语分开操作。');
   const phrases=phraseRows(rows);
@@ -233,7 +238,9 @@ async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
   $('selectMatches').disabled=false;
   actionOpen=action;
   buildChange=null;
-  closeDetail();
+  detailOpener=opener;
+  if(opener)$('detail').hidden=true;
+  else closeDetail();
   lock(true);
   $('editor').scrollTop=0;
   $('notice').hidden=true;
@@ -241,8 +248,8 @@ async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
   fields.replaceChildren();
   $('failure').textContent='';
   $('failure').dataset.state='error';
-  $('editTitle').textContent=({edit:'编辑词条',add:'新增词条',supplement:'补充编码',weight:'修改权重',move:'跨库移动',delete:'删除词条',restore:'保存记录'})[action];
-  apply.textContent=({delete:'确认删除',move:'保存移动',restore:'恢复到保存前'})[action]||'保存';
+  $('editTitle').textContent=({edit:'编辑词条',add:'新增词条',supplement:'补充编码',move:rows.length>1?'批量移动词条':'移动词条',delete:'删除词条',restore:'保存记录'})[action];
+  apply.textContent=({delete:'确认删除',move:'移动 '+number(rows.length)+' 条',restore:'恢复到保存前'})[action]||'保存';
   if(temporary){
     $('editTitle').textContent=action==='move'?'转移临时词条':'删除临时词条';
     if(action==='move')apply.textContent='确认转移';
@@ -321,7 +328,7 @@ async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
   }
   if(action==='move'){
     const target=targetField(rows,temporary);
-    if(temporary)target.focus();
+    target.focus();
     const preview=node('div'),label=apply.textContent;
     fields.append(preview,node('p',temporary?'转移后从临时词库移除，保留词条和原文件权重。目标库有同词同码时整批取消。':'原词条将从来源库移除。遇到同词同码的记录时，整批取消。'));
     const update=()=>{
@@ -331,27 +338,6 @@ async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
     target.addEventListener('change',update);
     update();
   }
-  if(action==='weight'){
-    const mode=field('weightMode','调整方式','set',[['set','统一设置'],['add','增加或减少'],['multiply','乘以倍率']]);
-    const value=field('weightValue','调整值','');
-    const preview=node('div',null,'sample');
-    fields.append(preview);
-    function show(){
-      value.placeholder=({set:'如 5000',add:'如 500 或 -500',multiply:'如 1.5'})[mode.value];
-      preview.replaceChildren();
-      for(const r of rows.slice(0,20)){
-        let v=Number(value.value),n=Number(r.weight);
-        const result=mode.value==='set'?v:mode.value==='add'?n+v:n*v;
-        const next=!value.value.trim()||!Number.isFinite(result)||(!r.weight&&mode.value!=='set')?'—':Math.sign(result)*Math.round(Math.abs(result));
-        preview.append(node('p',r.word+' · '+books[r.book].name+'  '+(r.weight||'—')+' → '+next));
-      }
-      if(rows.length>20)preview.append(node('p','仅预览前 20 条'));
-    }
-    mode.onchange=value.oninput=show;
-    show();
-    value.focus();
-    buildChange=()=>({...base,mode:mode.value,weight:value.value});
-  }
   if(action==='delete'||action==='move'){
     const list=node('div',null,'sample');
     for(const r of rows.slice(0,100))if(action!=='move'||!r.inspection)
@@ -359,7 +345,7 @@ async function openEditor(action,rows,recordOptions=null,phraseOptions=null){
     if(rows.length>100)list.append(node('p','仅预览前 100 条'));
     fields.append(list);
     if(action==='delete'&&rows.some(r=>r.phrase?.overrides))fields.append(node('p','选中项包含系统短语的覆盖记录，删除后可能恢复系统默认设置。'));
-    if(action==='delete')buildChange=()=>base;
+    if(action==='delete'){buildChange=()=>base;$('cancel').focus()}
   }
   if(action==='restore'){
     apply.disabled=true;
@@ -396,16 +382,70 @@ function showHistory(history){
   fields.append(manage);
   buildChange=()=>({action:'restore',backup:pick.value});
 }
+function showEntryNote(row){
+  const panel=$('entryNotes');
+  panel.replaceChildren();
+  panel.hidden=recordMode();
+  if(panel.hidden)return;
+  const edit=node('button',row.note?'编辑备注':'＋ 添加备注');
+  edit.id='editNote';
+  edit.onclick=()=>openNote(row);
+  panel.append(edit);
+  if(row.note)panel.append(node('p',row.note));
+}
+function openNote(row){
+  if(loading||editing||operationBusy()||$('results').inert)return;
+  savePosition();
+  actionOpen='note';
+  detailOpener=$('editNote');
+  lock(true);
+  $('detail').hidden=true;
+  $('editor').scrollTop=0;
+  $('notice').hidden=true;
+  $('failure').textContent='';
+  $('failure').dataset.state='error';
+  $('editTitle').textContent=row.note?'编辑备注':'添加备注';
+  $('fields').replaceChildren(node('div',row.word+' · '+row.code,'noteSubject'));
+  const previousNote=row.note||'',area=field('noteText','备注',previousNote),apply=$('apply');
+  area.maxLength=10000;
+  $('fields').append(node('p','仅保存在 WDM，清空后保存即可删除。'));
+  area.oninput=()=>{
+    const value=area.value.trim();
+    apply.disabled=value===previousNote;
+    apply.textContent=value?'保存':previousNote?'删除备注':'保存';
+    apply.classList.toggle('danger',!!previousNote&&!value);
+    updateKeyHint('save');
+  };
+  area.oninput();
+  initialFields=editorValues();
+  buildChange=()=>apply.disabled?null:{action:'note',rows:[{book:row.book,line:row.line}],previousNote,note:area.value.trim()};
+  area.focus();
+}
+async function saveNote(change){
+  busy(true);
+  try{
+    await send('saveNote',{revision,...change});
+  }catch(error){
+    busy(false);
+    $('failure').textContent=error.message;
+    return;
+  }
+  busy(false);
+  cancelEditor();
+  anchor=pendingRange=null;
+  search(page,0,positions.get(positionKey()));
+}
 function busy(on){
   saving=on;
   $('fields').inert=on;
   if(addition?.quick)$('quick').inert=document.querySelector('header').inert=on;
-  $('cancel').disabled=$('abandon').disabled=$('apply').disabled=on;
+  $('cancel').disabled=$('apply').disabled=on;
 }
 function saveEditor(){
   if(!editing||saving||!buildChange)return;
   const change=buildChange();
   if(!change)return;
+  if(change.action==='note')return saveNote(change);
   stopAdditionCheck();
   if(change.action==='add')rememberAdd(change);
   if($('templateSelect')&&change.action==='add')Templates.submitted();

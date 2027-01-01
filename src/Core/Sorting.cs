@@ -9,7 +9,7 @@ namespace Wdm.Core;
 public sealed partial class Catalog
 {
     // 只保留上一次有序查询的行引用。刷新后随整个快照释放，不改变原始词库。
-    private sealed record SortedResult(string Key,List<Entry> Rows,int[] Sources,CodeNotices? Notices,int Pinned);
+    private sealed record SortedResult(string Key,List<Entry> Rows,int[] Sources,CodeNotices? Notices,EntryNotes? Notes,int Pinned);
     private volatile SortedResult? lastSort;
     private static readonly StringComparer Chinese=StringComparer.Create(CultureInfo.GetCultureInfo("zh-CN"),true);
     private static int AdjustmentOrder(Entry row)=>row.adjustment?.action=="pin"?2:row.code=="*"?1:0;

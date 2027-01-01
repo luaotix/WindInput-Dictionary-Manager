@@ -77,7 +77,7 @@ function setupPhraseMove(rows){
     apply.disabled=true;
     $('failure').textContent=!movable.length?'所选短语均为系统覆盖记录或带有分类，只能保留在默认库。':
       '没有其他可写的用户短语库。请先在「短语」中点击「新建分库」。';
-    $('abandon').focus();
+    $('cancel').focus();
     return;
   }
   const preferred=lastPhraseTarget.get(roots.user)??prefs.phraseTarget;

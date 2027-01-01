@@ -44,7 +44,7 @@ public sealed class PhraseInfo
     // 命令及内插表达式的反斜杠由清风表达式解析器处理，不能再按普通短语解码一次。
     private static readonly Regex Expression=new(@"^\s*\$(?:CC1?|AA|SS)\s*\(|(?<![\\$])\{\s*[a-zA-Z][\w.]*\s*(?:\(|\})");
     internal static string PhraseText(string value)=>Expression.IsMatch(value)?value:Decode(value);
-    private static string EncodeText(string value)=>Expression.IsMatch(value)
+    internal static string EncodeText(string value)=>Expression.IsMatch(value)
         ?value.Replace("\t","\\t").Replace("\r","\\r").Replace("\n","\\n"):Encode(value);
     internal static string CheckWeight(string weight)
     {

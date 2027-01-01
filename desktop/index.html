@@ -68,7 +68,7 @@
   </div>
   <div id="batch" hidden>
     <strong id="selectedCount"></strong><button id="selectMatches" title="用当前范围全部可编辑的匹配项替换已选项">全选匹配项</button><button id="unselect">清除选择</button>
-    <button id="weights" class="wt-btn control">修改权重</button><button id="move" class="wt-btn control">移动到</button><button id="remove" class="danger">删除</button>
+    <div class="batchActions"><button id="move" class="wt-btn control">移动</button><button id="remove" class="wt-btn control deleteAction">删除</button></div>
   </div>
   <div class="work">
     <section id="tablebox">
@@ -113,15 +113,22 @@
       <div id="phraseState" hidden></div>
       <p id="phraseInfo" hidden></p>
       <div id="single"></div>
+      <section id="entryNotes" hidden></section>
       <section id="codePeers" hidden></section>
       <h3><span id="matchLabel">同词收录</span> <span id="matches"></span></h3>
       <div id="other"></div>
     </section>
     <section id="editor" class="wt-pane" hidden>
-      <div class="line"><h2 id="editTitle"></h2><button id="cancel" data-icon="close" aria-label="取消"></button></div>
-      <div id="fields"></div>
+      <div class="editorBar">
+        <h2 id="editTitle"></h2>
+        <div class="buttons">
+          <button id="cancel" class="wt-btn control">取消</button>
+          <button id="saveNext" class="wt-btn control" hidden>保存并继续</button>
+          <button id="apply" class="wt-btn primary">保存</button>
+        </div>
+      </div>
       <div id="failure" class="wt-notice" data-state="error" role="alert"></div>
-      <div class="buttons"><button id="abandon">取消</button><button id="saveNext" class="wt-btn control" hidden>保存并继续</button><button id="apply" class="wt-btn primary">保存</button></div>
+      <div id="fields"></div>
     </section>
   </div>
 </main>
@@ -294,7 +301,7 @@
       <h2>词库与短语备份 <span id="backupUsage"></span></h2>
       <div class="settingRow">
         <select class="wt-input" id="limitMode" aria-label="备份保留方式"><option value="mb">按容量</option><option value="records">按条数</option><option value="forever">永久保留</option></select>
-        <input class="wt-input" id="backupLimit" type="number" min="1" max="2147483647" step="1" required aria-label="备份上限"><span id="limitUnit">MB</span>
+        <input class="wt-input" id="backupLimit" type="number" min="1" max="2147483647" step="1" required aria-label="备份上限"><span id="limitUnit">MiB</span>
       </div>
     </div>
     <div id="limitTrack" aria-hidden="true" hidden><span id="wordFill"></span><span id="phraseFill"></span></div>
@@ -311,7 +318,7 @@
       <h2>界面缓存 <span id="webUsage"></span></h2>
       <div class="settingRow">
         <label for="cacheLimit">缓存上限</label>
-        <input id="cacheLimit" class="wt-input" type="number" min="1" max="2047" step="1" required><span>MB</span>
+        <input id="cacheLimit" class="wt-input" type="number" min="1" max="2047" step="1" required><span>MiB</span>
         <button id="clearWebCache" class="wt-btn control">清理缓存</button>
         <button class="wt-btn quiet link" data-local-folder="webview">打开运行目录</button>
       </div>
