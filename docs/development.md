@@ -52,7 +52,7 @@ if ((Get-Content "$out/result.txt" -Raw -ErrorAction Stop).Trim() -ne 'PASS') {
 
 宿主传入的个人目录独立于本机 WDM 数据目录，初始化前调用 `ProfileFormat.Prepare`。默认情况下，已保存的词库路径优先于 `DefaultInstallation` 和 `DefaultUserDirectory`。WTM 在初始化前设置 `UseHostPaths = true` 并指定这两个目录，工作区只使用宿主路径，忽略 `wdm.paths` 和 `roots.txt`，重新检测不会改写路径文件。
 
-开启词库管理后，WTM 在主界面就绪时预加载隐藏的工作区。组件使用「词库方案」旁的齿轮，主窗口的标题栏与左侧导航始终由 WTM 管理。切换菜单前调用 `CanHideAsync` 检查编辑状态，允许后隐藏控件并保留实例。修改共用短语后用 `NotifyPhrasesChanged` 通知工作区刷新，关闭窗口前使用 `CanCloseAsync` 处理未保存的内容。
+开启词库管理后，WTM 在主界面就绪时预加载隐藏的工作区。宿主预先注册 `wdm-local://app`，通过 `InitializeAsync` 的 `hostEnvironment` 参数传入主窗口的 WebView2 环境。词库使用独立的浏览器配置，按该配置目录统计和清理缓存，共享进程不单设启动缓存参数。页面就绪后，宿主在首次显示词库或词库设置时调用 `Activate()`，此时才读取词条，重复调用不会重载。独立版自行创建环境，启动时直接加载词库。组件使用「词库方案」旁的齿轮，主窗口的标题栏与左侧导航始终由 WTM 管理。切换菜单前调用 `CanHideAsync` 检查编辑状态，允许后隐藏控件并保留实例。修改共用短语后用 `NotifyPhrasesChanged` 通知工作区刷新，关闭窗口前使用 `CanCloseAsync` 处理未保存的内容。
 
 [DictionaryView](../src/Desktop/DictionaryView.cs) 按顺序读取页面资源并组装 HTML。新增脚本或样式时，同步检查资源顺序、[桌面项目](../src/Desktop/Wdm.Desktop.csproj)的复制范围和 Git 文件清单。页面通过 `{op,args,id?}` 发送请求，带编号的请求接收 `{id,data}` 或 `{id,error}`。
 

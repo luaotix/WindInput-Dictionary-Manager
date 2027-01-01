@@ -31,6 +31,8 @@ public sealed partial class DictionaryWorkspace : IDisposable
 
     private readonly string home,profile;
     private MemoryMappedFile? browserSession;
+    private string? hostBrowserProfile;
+    private bool awaitingFirstUse;
     private string caption=WdmInfo.Name+"　·　"+WdmInfo.Version;
     private int captionDpi,initialSize;
     private bool closing,started,loading,saving,rendererFailed;
@@ -68,7 +70,9 @@ public sealed partial class DictionaryWorkspace : IDisposable
         };
     }
 
-    public async Task InitializeAsync(string? uiTheme=null,int defaultSize=14)
+    public Task InitializeAsync(string? uiTheme=null,int defaultSize=14)=>InitializeAsync(uiTheme,null,defaultSize);
+
+    public async Task InitializeAsync(string? uiTheme,CoreWebView2Environment? hostEnvironment,int defaultSize=14)
     {
         if(closing)throw new ObjectDisposedException(nameof(DictionaryWorkspace));
         if(started)throw new InvalidOperationException("词库工作区已经启动。");
@@ -76,10 +80,21 @@ public sealed partial class DictionaryWorkspace : IDisposable
         initialSize=defaultSize==16?16:14;
         ProfileFormat.CheckVersion(profile);
         var saved=LoadInterface();
+        awaitingFirstUse=hostEnvironment!=null;
         StartPaths();
         preserveExisting=await ShouldPreserveBackups(storage);
         if(closing)return;
         PresentTheme(uiTheme!=null && Palettes.ContainsKey(uiTheme)?uiTheme:saved);
+        if(hostEnvironment!=null){
+            // 复用宿主浏览器进程，缓存清理仍限于这份词库配置的独立浏览器配置文件。
+            var controller=hostEnvironment.CreateCoreWebView2ControllerOptions();
+            controller.ProfileName="WDM-"+Storage.PathKey(profile);
+            await View.EnsureCoreWebView2Async(hostEnvironment,controller);
+            if(closing)return;
+            hostBrowserProfile=View.CoreWebView2.Profile.ProfilePath;
+            ConfigureBrowser(hostEnvironment);
+            return;
+        }
         int requested=SavedLimits().cache;
         var session=await Task.Run(()=>SharedCacheLimit(requested));
         // 控件初始化或重试期间，宿主可能先关闭窗口，不能等下一次异步回调才释放句柄。
@@ -239,12 +254,24 @@ public sealed partial class DictionaryWorkspace : IDisposable
 
     public Task<bool> CanCloseAsync()=>CheckCloseAsync(()=>View.ExecuteScriptAsync("closeSnapshot()"));
 
-    public void NotifyPhrasesChanged() => PostJson(new {hostPhrasesChanged=true});
+    public void NotifyPhrasesChanged()
+    {
+        // 首次进入直接读取最新文件，不在后台排队做第二次刷新。
+        if(!awaitingFirstUse)PostJson(new {hostPhrasesChanged=true});
+    }
+
+    // 宿主可能在换色或打开设置时反复请求显示。只启动一次，列表可先显示读取状态。
+    public void Activate()
+    {
+        if(!Ready||closing||!awaitingFirstUse)return;
+        awaitingFirstUse=false;
+        _=RefreshAsync(enforceRetention:false);
+    }
 
     public async Task<bool> CanHideAsync()
     {
         if(saving||pickingFolder)return false;
-        if(!Ready||closing)return true;
+        if(!Ready||closing||awaitingFirstUse)return true;
         var result=await RunViewScriptAsync(()=>View.ExecuteScriptAsync("canHideWorkspace()"));
         return result=="true"&&!saving&&!pickingFolder;
     }
@@ -252,7 +279,7 @@ public sealed partial class DictionaryWorkspace : IDisposable
     private async Task<bool> CheckCloseAsync(Func<Task<string>> capture)
     {
         if(saving||pickingFolder)return false;
-        if(!Ready||closing)return true;
+        if(!Ready||closing||awaitingFirstUse)return true;
         try {
             var check=RunViewScriptAsync(capture);
             if(await Task.WhenAny(check,Task.Delay(3000))==check){
@@ -384,6 +411,22 @@ public sealed partial class DictionaryWorkspace : IDisposable
         public Marker? marker {get;set;}
         public ListChanges? listChanges {get;set;}
     }
+    private async Task RefreshAsync(bool enforceRetention)
+    {
+        try{
+            if(saving){PostJson(new {refreshBusy="正在处理其他操作，请稍后刷新。"});return;}
+            if(loading||!CheckVersion())return;
+            if(hostBrowserProfile!=null&&revision==0){
+                LoadDomains();
+                ApplyStartup();
+                storage=new Storage(user,profile,domains.StoreId);
+            }
+            loading=true;
+            try{await Reload(enforceRetention ? await EnforceRetention() : null);}
+            finally{loading=false;}
+        }catch(OperationCanceledException){}
+        catch(Exception ex){PostJson(new {error=ex.GetBaseException().Message});}
+    }
     private async Task Reload(string? status=null)
     {
         if(closing)return;
@@ -438,23 +481,19 @@ public sealed partial class DictionaryWorkspace : IDisposable
                     LoadTemplates();
                     // 即使某个目录的分类文件暂不可读，也要让用户能打开设置并切换目录。
                     string initialOptions;
-                    try { initialOptions=storage.ReadBookOptions(); }
+                    try { initialOptions=awaitingFirstUse?"{}":storage.ReadBookOptions(); }
                     catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { initialOptions="{}"; }
                     PostJson(new {profilePath=profile,canRelocate=Location!=null,nextProfile=Location?.Pending,attaching=Location?.Attaching,limits=SavedLimits(),limitDefaults=new {mb=Limits.BackupMB,records=Limits.Records},options=initialOptions,settings=interfaceOptions,initialSize,defaultInstall,defaultUser,install,user,
                         sidebarWidth=SidebarWidth,captionDpi,caption,uiTheme=UiTheme});
-                    goto case "refresh";
+                    if(!awaitingFirstUse)await RefreshAsync(View.Visible);
+                    break;
                 case "templates":
                 case "templateDocs":
                 case "templatePath":
                     await TemplateRequest(message.id,r);
                     break;
                 case "refresh":
-                    if(saving){PostJson(new {refreshBusy="正在处理其他操作，请稍后刷新。"});return;}
-                    if (loading || !CheckVersion()) return;
-                    loading=true;
-                    // 后台预加载只读取词库，保留策略在手动刷新和写入时照常执行。
-                    try { await Reload(View.Visible ? await EnforceRetention() : null); }
-                    finally { loading=false; }
+                    if(!awaitingFirstUse)await RefreshAsync(View.Visible);
                     break;
                 case "remember":
                     if(r.memory!=null&&r.revision==revision)await StoreView(r.memory);

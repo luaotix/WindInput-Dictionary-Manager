@@ -41,7 +41,7 @@
 
 **独立版**　将[便携包](https://github.com/luaotix/WindInput-Dictionary-Manager/releases/latest)完整解压到可写目录，运行 `清风输入法词库管理器.exe`。
 
-**WTM 内置版**　在[主题管理器](https://github.com/luaotix/WindInput-Theme-Manager#词库管理)的「设置 → 常规」中开启「词库管理」，无需另装 WDM。
+**WTM 内置版**　在[主题管理器](https://github.com/luaotix/WindInput-Theme-Manager#词库管理)的「设置 → 常规」中开启「词库管理」，无需另装 WDM。内置版与 WTM 共用 WebView2 环境，预先加载界面，首次进入词库管理或词库设置时读取词条。独立版仍在启动时读取词条。
 
 <sub>运行环境　清风输入法 0.137.0-beta.2 或更高版本 · Windows x64 · .NET Framework 4.8 · WebView2 Runtime</sub>
 

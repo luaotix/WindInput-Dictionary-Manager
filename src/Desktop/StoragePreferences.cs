@@ -92,7 +92,7 @@ public sealed partial class DictionaryWorkspace
                     await ClearWebCache();
                     note+="已清理超限缓存。";
                 }
-                if(limits.cache!=old.cache)note+="关闭全部窗口再打开，WebView2 会采用新上限。";
+                if(hostBrowserProfile==null&&limits.cache!=old.cache)note+="关闭全部窗口再打开，WebView2 会采用新上限。";
             }catch(Exception ex){note+="清理未完成。"+ex.Message;}
             PostJson(new {id,data=new {note}});
         }finally{saving=loading=false;}
@@ -100,7 +100,8 @@ public sealed partial class DictionaryWorkspace
     private Task ClearWebCache()=>View.CoreWebView2.Profile.ClearBrowsingDataAsync(
         CoreWebView2BrowsingDataKinds.DiskCache|CoreWebView2BrowsingDataKinds.CacheStorage);
 
-    private long CacheBytes()=>Measure(Path.Combine(profile,"WebView2","EBWebView","Default","Cache"));
+    private string BrowserDirectory=>hostBrowserProfile??Path.Combine(profile,"WebView2");
+    private long CacheBytes()=>Measure(Path.Combine(hostBrowserProfile??Path.Combine(BrowserDirectory,"EBWebView","Default"),"Cache"));
     private static long Measure(string dir)
     {
         long size=0;
@@ -121,7 +122,8 @@ public sealed partial class DictionaryWorkspace
         limits.Validate();
         var result=await Task.Run(()=>{
             var plan=store.PlanRetention(limits.mode,limits.limit);
-            return new {plan,preserveExisting,profileBytes=Measure(profile),webBytes=Measure(Path.Combine(profile,"WebView2")),
+            var webBytes=Measure(BrowserDirectory);
+            return new {plan,preserveExisting,profileBytes=Measure(profile)+(hostBrowserProfile==null?0:webBytes),webBytes,
                 cacheBytes=CacheBytes(),backupBytes=Measure(Path.Combine(profile,"Backups")),folder=store.BackupPath,
                 path=profile,nextProfile=Location?.Pending,attaching=Location?.Attaching,user,exists=Directory.Exists(store.BackupPath)};
         });

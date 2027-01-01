@@ -22,7 +22,7 @@ public sealed partial class DictionaryWorkspace
                 var folder=request.scope switch{
                     "profile"=>profile,
                     "backups"=>store.BackupPath,
-                    "webview"=>Path.Combine(profile,"WebView2"),
+                    "webview"=>BrowserDirectory,
                     _=>throw new InvalidOperationException("未知的本机数据目录。")
                 };
                 if(!Directory.Exists(folder))throw new IOException("该目录尚未生成。");

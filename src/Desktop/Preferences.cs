@@ -28,8 +28,11 @@ public sealed partial class DictionaryWorkspace
             user=defaultUser=RootOr(DefaultUserDirectory,"");
             if(install==""||user=="")throw new InvalidDataException("请在主窗口的常规设置中核对清风路径。");
         }else ReadStandalonePaths();
-        startupVersion=InstalledVersion(install);
-        if(WindVersion.Supports(startupVersion)){LoadDomains();ApplyStartup();}
+        // 预加载与首次进入可能相隔很久，嵌入时到首次读取再检测清风版本和可用方案。
+        if(!awaitingFirstUse){
+            startupVersion=InstalledVersion(install);
+            if(WindVersion.Supports(startupVersion)){LoadDomains();ApplyStartup();}
+        }
         storage=new Storage(user,profile,domains.StoreId);
 #if UI_TEST
         if(!File.Exists(storage.SettingsFile))File.WriteAllText(storage.SettingsFile,json.Serialize(new {categories=new System.Collections.Generic.Dictionary<string,string>{
